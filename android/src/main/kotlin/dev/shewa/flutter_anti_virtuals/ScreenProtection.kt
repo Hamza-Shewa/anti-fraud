@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.view.Window
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 
 /** What `setScreenProtection` asked for. */
 internal data class ScreenProtectionConfig(
@@ -60,7 +61,10 @@ internal object ScreenCaptureState {
  * Applies the window protections to the current activity and keeps them across configuration
  * changes by re-applying them when an activity is attached.
  */
-internal class ScreenProtector {
+internal class ScreenProtector(
+    private val sdk: Int = Build.VERSION.SDK_INT,
+    private val assisted: (Context) -> Boolean = AssistiveWindows::present
+) {
     private var activity: Activity? = null
     private var config = ScreenProtectionConfig()
     // What the plugin turned on in [ownedWindow]; reset when a new window is attached.
@@ -70,6 +74,10 @@ internal class ScreenProtector {
     private var ownsHiddenOverlays = false
     private var recordingCallback: java.util.function.Consumer<Int>? = null
     private var onChange: () -> Unit = {}
+    // A service switched on or off decides whether touches may be filtered, see AssistiveWindows.
+    private val assistanceChanged = AccessibilityManager.AccessibilityStateChangeListener { _ ->
+        activity?.let(::applyTo)
+    }
 
     /** Returns true when the protections were applied to a live activity. */
     fun apply(next: ScreenProtectionConfig): Boolean {
@@ -84,13 +92,20 @@ internal class ScreenProtector {
         onChange = changed
         applyTo(next)
         registerRecordingCallback(next)
+        if (AssistiveWindows.lookLikeOverlays(sdk)) {
+            accessibility(next)?.addAccessibilityStateChangeListener(assistanceChanged)
+        }
     }
 
     fun detach() {
         unregisterRecordingCallback()
+        activity?.let { accessibility(it)?.removeAccessibilityStateChangeListener(assistanceChanged) }
         activity = null
         ScreenCaptureState.recording = null
     }
+
+    private fun accessibility(a: Activity) =
+        a.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
 
     private fun applyTo(a: Activity) {
         val window = a.window
@@ -108,8 +123,10 @@ internal class ScreenProtector {
         ownsSecure = secure.owned
 
         val view = window.decorView
+        // The filter would drop the touches of people who use an accessibility service there.
+        val filter = config.filterObscuredTouches && !(AssistiveWindows.lookLikeOverlays(sdk) && assisted(a))
         val touches = ProtectionRules.next(
-            config.filterObscuredTouches, view.filterTouchesWhenObscured, ownsTouchFilter
+            filter, view.filterTouchesWhenObscured, ownsTouchFilter
         )
         view.filterTouchesWhenObscured = touches.value
         ownsTouchFilter = touches.owned

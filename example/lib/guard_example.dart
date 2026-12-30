@@ -39,6 +39,21 @@ class GuardExampleApp extends StatelessWidget {
         onReport: (report) =>
             debugPrint('scan finished, detected: ${report.detected}'),
         onError: (error, stackTrace) => debugPrint('scan failed: $error'),
+        // Android: ask the user to remove another app's window that covers
+        // this one. Leave overlayBuilder out for the built-in screen.
+        detectOverlays: true,
+        overlayBuilder: (context, prompt) => AlertDialog(
+          title: const Text('Another app is covering this one'),
+          content: const Text('Turn off its overlay to continue.'),
+          actions: [
+            TextButton(onPressed: prompt.retry, child: const Text('Try again')),
+            FilledButton(
+              onPressed: prompt.openSettings,
+              child: const Text('Open settings'),
+            ),
+          ],
+        ),
+        onOverlayChanged: (covered) => debugPrint('overlay: $covered'),
         // Close the app a few seconds after blocking (Android and iOS; Apple
         // discourages it, see the README). Off by default.
         forceExit: false,

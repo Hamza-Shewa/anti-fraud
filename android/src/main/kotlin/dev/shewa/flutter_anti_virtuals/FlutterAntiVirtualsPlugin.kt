@@ -22,6 +22,8 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
     private var sink: EventChannel.EventSink? = null
     private lateinit var screenshotChannel: EventChannel
     private val screenshots = ScreenshotWatcher()
+    private lateinit var overlayChannel: EventChannel
+    private val overlays = OverlayWatcher()
     private val protector = ScreenProtector()
     private var activity: Activity? = null
     private lateinit var context: Context
@@ -43,6 +45,13 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
                 screenshots.listen { events.success("screenshot") }
 
             override fun onCancel(arguments: Any?) = screenshots.stop()
+        })
+        overlayChannel = EventChannel(binding.binaryMessenger, "flutter_anti_virtuals/overlays")
+        overlayChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) =
+                overlays.listen { events.success(it) }
+
+            override fun onCancel(arguments: Any?) = overlays.stop()
         })
     }
 
@@ -92,11 +101,13 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         activity = next
         protector.attach(next) { sink?.success("capture") }
         screenshots.attach(next)
+        overlays.attach(next)
     }
 
     private fun detach() {
         protector.detach()
         screenshots.detach()
+        overlays.detach()
         activity = null
     }
 
@@ -209,6 +220,22 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
                 val config = ScreenProtectionConfig.from(call.arguments as? Map<String, Any?>)
                 result.success(protector.apply(config))
             }
+            "openOverlaySettings" -> result.success(OverlaySettings.open(activity, context))
+            "appIcon" -> {
+                val executor = worker
+                if (executor == null) {
+                    result.error("detached", "Plugin is not attached to an engine", null)
+                    return
+                }
+                executor.execute {
+                    try {
+                        val png = AppIcon.png(context)
+                        mainHandler.post { result.success(png) }
+                    } catch (e: Exception) {
+                        mainHandler.post { result.error("icon_failed", e.message, null) }
+                    }
+                }
+            }
             else -> result.notImplemented()
         }
     }
@@ -218,6 +245,8 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         changes.setStreamHandler(null)
         screenshotChannel.setStreamHandler(null)
         screenshots.stop()
+        overlayChannel.setStreamHandler(null)
+        overlays.stop()
         calls?.stop()
         calls = null
         watcher?.stop()

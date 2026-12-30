@@ -12,6 +12,7 @@ import 'src/signal.dart';
 
 export 'src/guard/anti_virtual_guard.dart';
 export 'src/guard/messages.dart';
+export 'src/guard/overlay_guard.dart';
 export 'src/monitor/anti_virtual_monitor.dart';
 export 'src/monitor/guard_state.dart';
 export 'src/attestation.dart';
@@ -137,6 +138,32 @@ class FlutterAntiVirtuals {
   /// stream never emits on other platforms.
   Stream<void> get screenshots =>
       FlutterAntiVirtualsPlatform.instance.screenshots;
+
+  /// Emits true when the user touches the screen while another app's window
+  /// (a chat bubble, a floating button, a malicious overlay) covers yours, and
+  /// false when a later touch shows that it is gone. Android only; it needs no
+  /// permission. True can repeat, once for every such touch.
+  ///
+  /// Android tells apps about overlays only through touches, and does not say
+  /// which app the window belongs to. Nothing is emitted before the user
+  /// touches your app, nor when the overlay keeps every touch to itself, and
+  /// another app's picture-in-picture video counts as an overlay too. The
+  /// windows of accessibility services do not; Android 7.0 to 8.0 cannot tell
+  /// them apart, so nothing is reported there while such a service is on. While
+  /// [ScreenProtectionOptions.hideOverlayWindows] is on (Android 12 and
+  /// later), overlays are hidden and so not reported.
+  ///
+  /// [OverlayGuard] and [AntiVirtualGuard.detectOverlays] show a prompt for
+  /// it.
+  Stream<bool> get overlayChanges =>
+      FlutterAntiVirtualsPlatform.instance.overlayChanges;
+
+  /// Opens the system settings that list the apps allowed to display over
+  /// other apps, where the user can switch one off. Falls back to the general
+  /// app settings on devices without that list (Android Go). Returns false
+  /// when nothing was opened, as on every platform other than Android.
+  Future<bool> openOverlaySettings() =>
+      FlutterAntiVirtualsPlatform.instance.openOverlaySettings();
 
   /// Accepts the app's data on this device again after
   /// [AntiVirtualSignal.appDataMigrated] was detected, typically once the

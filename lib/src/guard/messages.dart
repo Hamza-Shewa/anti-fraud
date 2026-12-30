@@ -1,9 +1,10 @@
-import 'dart:ui' show Locale, TextDirection;
+import 'dart:ui' show Locale, PlatformDispatcher, TextDirection;
 
 import '../signal.dart';
 
-/// User-facing text for the default blocking screen. Pass your own instance to
-/// [AntiVirtualGuard.messages] to replace or translate any string.
+/// User-facing text for the default blocking screen and the default overlay
+/// prompt. Pass your own instance to [AntiVirtualGuard.messages] or
+/// [OverlayGuard.messages] to replace or translate any string.
 class AntiVirtualMessages {
   const AntiVirtualMessages({
     required this.title,
@@ -12,6 +13,10 @@ class AntiVirtualMessages {
     required this.closingIn,
     required this.signals,
     this.retry = 'Try again',
+    this.overlayTitle = 'Another app is covering this one',
+    this.overlayMessage =
+        'To continue, close that app or stop it from displaying over other apps.',
+    this.overlaySettings = 'Open settings',
     this.textDirection = TextDirection.ltr,
   });
 
@@ -29,6 +34,16 @@ class AntiVirtualMessages {
   /// Label of the button that scans again
   /// (`AntiVirtualGuard.showRetry`).
   final String retry;
+
+  /// Title of the overlay prompt (`AntiVirtualGuard.detectOverlays`,
+  /// `OverlayGuard`).
+  final String overlayTitle;
+
+  /// Tells the user what to do about the overlay.
+  final String overlayMessage;
+
+  /// Label of the button that opens the overlay settings.
+  final String overlaySettings;
 
   /// Builds the "the app will close in N seconds" line. A function so each
   /// language can apply its own plural rules.
@@ -48,11 +63,24 @@ class AntiVirtualMessages {
   static AntiVirtualMessages forLocale(Locale? locale) =>
       _byLanguage[locale?.languageCode] ?? english;
 
+  /// Messages for the first of the device's languages the package ships,
+  /// falling back to English.
+  static AntiVirtualMessages forDevice(PlatformDispatcher device) {
+    for (final locale in device.locales) {
+      final messages = _byLanguage[locale.languageCode];
+      if (messages != null) return messages;
+    }
+    return english;
+  }
+
   AntiVirtualMessages copyWith({
     String? title,
     String? subtitle,
     String? scanFailed,
     String? retry,
+    String? overlayTitle,
+    String? overlayMessage,
+    String? overlaySettings,
     String Function(int seconds)? closingIn,
     Map<AntiVirtualSignal, String>? signals,
     TextDirection? textDirection,
@@ -61,6 +89,9 @@ class AntiVirtualMessages {
     subtitle: subtitle ?? this.subtitle,
     scanFailed: scanFailed ?? this.scanFailed,
     retry: retry ?? this.retry,
+    overlayTitle: overlayTitle ?? this.overlayTitle,
+    overlayMessage: overlayMessage ?? this.overlayMessage,
+    overlaySettings: overlaySettings ?? this.overlaySettings,
     closingIn: closingIn ?? this.closingIn,
     textDirection: textDirection ?? this.textDirection,
     signals: <AntiVirtualSignal, String>{...this.signals, ...?signals},
@@ -123,6 +154,10 @@ class AntiVirtualMessages {
     subtitle: 'يرجى معالجة ما يلي ثم المحاولة مرة أخرى:',
     scanFailed: 'تعذّر التحقق من هذا الجهاز. يرجى المحاولة مرة أخرى.',
     retry: 'إعادة المحاولة',
+    overlayTitle: 'هناك تطبيق آخر يغطي هذا التطبيق',
+    overlayMessage:
+        'للمتابعة، أغلق ذلك التطبيق أو أوقف السماح له بالظهور فوق التطبيقات الأخرى.',
+    overlaySettings: 'فتح الإعدادات',
     closingIn: _closingArabic,
     textDirection: TextDirection.rtl,
     signals: <AntiVirtualSignal, String>{
@@ -175,6 +210,10 @@ class AntiVirtualMessages {
     scanFailed:
         'Nous n\'avons pas pu vérifier cet appareil. Veuillez réessayer.',
     retry: 'Réessayer',
+    overlayTitle: 'Une autre application recouvre celle-ci',
+    overlayMessage:
+        "Pour continuer, fermez cette application ou empêchez-la de s'afficher par-dessus les autres.",
+    overlaySettings: 'Ouvrir les paramètres',
     closingIn: _closingFrench,
     signals: <AntiVirtualSignal, String>{
       AntiVirtualSignal.vpn: 'Un VPN est actif. Désactivez-le pour continuer.',
@@ -229,6 +268,10 @@ class AntiVirtualMessages {
     subtitle: 'Soluciona lo siguiente e inténtalo de nuevo:',
     scanFailed: 'No pudimos verificar este dispositivo. Inténtalo de nuevo.',
     retry: 'Reintentar',
+    overlayTitle: 'Otra aplicación está cubriendo esta',
+    overlayMessage:
+        'Para continuar, cierra esa aplicación o impide que se muestre sobre otras aplicaciones.',
+    overlaySettings: 'Abrir ajustes',
     closingIn: _closingSpanish,
     signals: <AntiVirtualSignal, String>{
       AntiVirtualSignal.vpn: 'Hay una VPN activa. Desactívala para continuar.',

@@ -20,7 +20,9 @@ class ScreenProtectionOptions {
 
   /// Android: ignore touches that pass through another app's window drawn over
   /// yours (tapjacking). Applied to the activity's window with
-  /// `setFilterTouchesWhenObscured`.
+  /// `setFilterTouchesWhenObscured`. Android 7.0 to 8.0 cannot tell the windows
+  /// of accessibility services from overlays, so the filter is off there while
+  /// such a service is on: its users could not use the app otherwise.
   final bool filterObscuredTouches;
 
   /// Android 12 and later: ask the system to hide other apps' overlay windows

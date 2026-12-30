@@ -42,6 +42,7 @@ plugin: `scan_example.dart`, `guard_example.dart`, `monitor_example.dart`, and
 | Live change events (`environmentChanges`), which trigger a rescan | Network, displays, recording and calls | Network, recording and displays | No, the stream never emits | No, the stream never emits |
 | [Screenshot events](#protecting-the-screen) (`screenshots`) | Android 14+ | Yes | No | No |
 | [Screen protection](#protecting-the-screen) | `FLAG_SECURE`, touch filtering, overlay hiding on Android 12+ | Blur while recorded, mirrored or in the app switcher | No, the calls do nothing | No, the calls do nothing |
+| [Overlay prompt](#when-another-app-covers-yours) (`detectOverlays`, `OverlayGuard`) | Yes, without a permission | No, other apps cannot draw over yours | No | No |
 | [`verify()`](#verifying-on-your-server) signed report | Hardware key with key attestation (StrongBox or TEE) | Secure Enclave key, no attestation | Throws `UnsupportedError` | Throws `UnsupportedError` |
 | Platform attestation | Play Integrity, classic and standard, with remediation dialogs | App Attest (not on the Simulator) and a DeviceCheck token | Throws `UnsupportedError` | Throws `UnsupportedError` |
 | `forceExit` | `SystemNavigator.pop()`, or `exit(0)` with `hardExit` | `exit(0)` | `exit(0)` | Keeps the blocking screen up |
@@ -309,6 +310,9 @@ report a changed proxy setting live. Those wait for the next rescan. Set
 | `rescanInterval` | `null` | Also scan this often while in front |
 | `scanTimeout` | 10 s | A scan that takes longer counts as failed, so `failClosed` decides what happens. `null` waits without a limit |
 | `protectScreen` | `null` | [Screen protection](#protecting-the-screen) while the guard is mounted |
+| `detectOverlays` | `false` | Android: [prompt the user](#when-another-app-covers-yours) while another app's window covers yours |
+| `overlayBuilder`, `showOverlaySettings` | built-in prompt, `true` | Your own overlay prompt, or the built-in one without its settings button |
+| `onOverlayChanged` | none | Called with `true` when an overlay is detected and `false` when it is gone |
 | `forceExit`, `forceExitAfter` | `false`, 5 s | Close the app after blocking for this long |
 | `hardExit` | `false` | Android: end the process with `exit(0)` instead of `SystemNavigator.pop()` |
 | `onReport`, `onError` | none | Every finished scan, and every failure. Failures go to `FlutterError.reportError` when `onError` is not set |
@@ -403,6 +407,70 @@ FlutterAntiVirtuals.instance.screenshots.listen((_) {
   analytics.log('screenshot on the card details screen');
 });
 ```
+
+### When another app covers yours
+
+Chat bubbles, floating buttons and malicious overlays draw on top of your app.
+On Android the guard can ask the user to remove them:
+
+```dart
+AntiVirtualGuard(
+  detectOverlays: true,
+  onOverlayChanged: (covered) => analytics.log('overlay: $covered'),
+  child: child,
+)
+```
+
+The built-in prompt shows your app's icon, a text in the user's language and a
+button that opens the system's "Display over other apps" list
+(`showOverlaySettings: false` hides the button). To show your own dialog or
+screen, pass `overlayBuilder`. It gets the same action:
+
+```dart
+AntiVirtualGuard(
+  detectOverlays: true,
+  overlayBuilder: (context, prompt) => AlertDialog(
+    title: const Text('Another app is covering this one'),
+    actions: [
+      TextButton(onPressed: prompt.retry, child: const Text('Try again')),
+      FilledButton(
+        onPressed: prompt.openSettings,
+        child: const Text('Open settings'),
+      ),
+    ],
+  ),
+  child: child,
+)
+```
+
+Your app stays mounted under the prompt and keeps its state. `OverlayGuard`
+takes the same builder and shows the prompt around any widget without scanning
+the device. `FlutterAntiVirtuals.instance.overlayChanges` and
+`openOverlaySettings()` are there for everything else.
+
+None of this needs a permission, and that sets its limits:
+
+- Android marks touches that arrive while another app's window covers yours,
+  so an overlay is noticed at the user's next touch, not when it appears. An
+  overlay that keeps every touch to itself is never noticed.
+- Android does not say which app the window belongs to, and no app can stop
+  another one. The user has to pick it from the list.
+- The prompt closes when a touch arrives without the mark, when the user comes
+  back from the settings, or with Try again. If the overlay is still there, it
+  returns with the next touch.
+- Harmless windows count too, such as a screen dimmer or another app's
+  picture-in-picture video.
+- `protectScreen` hides overlays on Android 12 and later
+  (`hideOverlayWindows`), so there is nothing left to detect while it is on.
+  It also drops touches that pass through an overlay, which this prompt does
+  not. Use it for the screens that matter most.
+
+Accessibility tools keep working. The windows an accessibility service draws
+(TalkBack's focus ring, an assistive button) do not count as overlays and
+`protectScreen` does not hide them, and the built-in prompt can be read and
+used with a screen reader. Android 7.0 to 8.0 cannot tell these windows from
+overlays. While an accessibility service is on there, no overlay is reported
+and `protectScreen` does not drop touches.
 
 ## Verifying on your server
 
@@ -568,6 +636,11 @@ accessibility, remote-control, clone, user CA or automation checks) and has no
 key attestation. App Attest and DeviceCheck do not work on the Simulator. CI
 builds the Swift code and runs its unit and integration tests on the
 Simulator, but it has not yet been tested on a physical iPhone.
+
+iPhone Mirroring (an iPhone shown and controlled on a Mac) is not detected.
+Apple offers [no supported way](https://developer.apple.com/forums/thread/759314)
+for an app to notice it, and developers report that it does not show up as a
+screen recording or AirPlay mirroring, so do not count on `screenCapture`.
 
 The desktop and web checks are best effort. They read what the operating
 system or browser tells any program, so a user who controls the machine can
