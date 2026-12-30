@@ -118,6 +118,12 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
   }
 
   @override
+  Future<void> holdBackButton(bool hold) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    await methodChannel.invokeMethod<void>('holdBackButton', hold);
+  }
+
+  @override
   Future<Uint8List?> appIcon() async {
     if (defaultTargetPlatform != TargetPlatform.android) return null;
     return methodChannel.invokeMethod<Uint8List>('appIcon');

@@ -312,7 +312,7 @@ report a changed proxy setting live. Those wait for the next rescan. Set
 | `protectScreen` | `null` | [Screen protection](#protecting-the-screen) while the guard is mounted |
 | `detectOverlays` | `false` | Android: [prompt the user](#when-another-app-covers-yours) while another app's window covers yours |
 | `overlayBuilder`, `showOverlaySettings` | built-in prompt, `true` | Your own overlay prompt, or the built-in one without its settings button |
-| `onOverlayChanged` | none | Called with `true` when an overlay is detected and `false` when it is gone |
+| `onOverlayChanged` | none | Called with `true` when an overlay is detected and `false` when the prompt closes. `false` does not prove that the overlay is gone |
 | `forceExit`, `forceExitAfter` | `false`, 5 s | Close the app after blocking for this long |
 | `hardExit` | `false` | Android: end the process with `exit(0)` instead of `SystemNavigator.pop()` |
 | `onReport`, `onError` | none | Every finished scan, and every failure. Failures go to `FlutterError.reportError` when `onError` is not set |
@@ -396,6 +396,12 @@ while any guard or call still asks for it, and `unprotectScreen()` withdraws
 only its own request. On Android the plugin clears only the flags it set, so a
 `FLAG_SECURE` your app sets itself stays.
 
+On Android 14 and later the touch filter also hides the protected window from
+accessibility services that do not declare themselves an accessibility tool.
+Screen readers such as TalkBack keep working; some password managers and
+automation apps do not. Pass
+`ScreenProtectionOptions(filterObscuredTouches: false)` if your users need them.
+
 To learn about screenshots without blocking them, listen to
 `FlutterAntiVirtuals.instance.screenshots`. It emits after the user takes one:
 on Android 14 and later while your activity is visible (Android then tells the
@@ -443,23 +449,32 @@ AntiVirtualGuard(
 )
 ```
 
-Your app stays mounted under the prompt and keeps its state. `OverlayGuard`
-takes the same builder and shows the prompt around any widget without scanning
-the device. `FlutterAntiVirtuals.instance.overlayChanges` and
+Your app stays mounted under the prompt and keeps its state. It gets no touches
+and no Back button meanwhile. `OverlayGuard` takes the same builder and shows
+the prompt around a page, or the whole app from `MaterialApp.builder`, without
+scanning the device. `FlutterAntiVirtuals.instance.overlayChanges` and
 `openOverlaySettings()` are there for everything else.
 
 None of this needs a permission, and that sets its limits:
 
 - Android marks touches that arrive while another app's window covers yours,
-  so an overlay is noticed at the user's next touch, not when it appears. An
-  overlay that keeps every touch to itself is never noticed.
-- Android does not say which app the window belongs to, and no app can stop
-  another one. The user has to pick it from the list.
+  so an overlay is noticed at the user's next touch, not when it appears. That
+  touch still reaches your app.
+- A touch that never arrives cannot tell anything. An overlay can keep every
+  touch to itself, and Android 12 and later drop touches that pass through
+  nearly opaque overlays. For login and payment screens use `protectScreen`,
+  which hides overlays on those versions.
+- Up to Android 11 your app's own toasts look like an overlay. There the prompt
+  waits until touches have been covered for four seconds, longer than a toast
+  lasts.
+- Android does not tell your app which app the window belongs to, and no app can
+  stop another one. Since Android 8 the system names it to the user in a
+  notification, which the built-in prompt points out.
 - The prompt closes when a touch arrives without the mark, when the user comes
   back from the settings, or with Try again. If the overlay is still there, it
   returns with the next touch.
-- Harmless windows count too, such as a screen dimmer or another app's
-  picture-in-picture video.
+- Harmless windows count too, such as a screen dimmer or a chat bubble. So
+  `onOverlayChanged` is a hint, not proof of an attack.
 - `protectScreen` hides overlays on Android 12 and later
   (`hideOverlayWindows`), so there is nothing left to detect while it is on.
   It also drops touches that pass through an overlay, which this prompt does

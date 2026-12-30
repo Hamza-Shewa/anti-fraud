@@ -15,7 +15,8 @@ class AntiVirtualMessages {
     this.retry = 'Try again',
     this.overlayTitle = 'Another app is covering this one',
     this.overlayMessage =
-        'To continue, close that app or stop it from displaying over other apps.',
+        'To continue, close that app or stop it from displaying over other apps. '
+        'Swipe down from the top of the screen: the notifications usually show its name.',
     this.overlaySettings = 'Open settings',
     this.textDirection = TextDirection.ltr,
   });
@@ -156,7 +157,8 @@ class AntiVirtualMessages {
     retry: 'إعادة المحاولة',
     overlayTitle: 'هناك تطبيق آخر يغطي هذا التطبيق',
     overlayMessage:
-        'للمتابعة، أغلق ذلك التطبيق أو أوقف السماح له بالظهور فوق التطبيقات الأخرى.',
+        'للمتابعة، أغلق ذلك التطبيق أو أوقف السماح له بالظهور فوق التطبيقات الأخرى. '
+        'اسحب من أعلى الشاشة إلى الأسفل، فغالبًا ما يظهر اسمه في الإشعارات.',
     overlaySettings: 'فتح الإعدادات',
     closingIn: _closingArabic,
     textDirection: TextDirection.rtl,
@@ -212,7 +214,8 @@ class AntiVirtualMessages {
     retry: 'Réessayer',
     overlayTitle: 'Une autre application recouvre celle-ci',
     overlayMessage:
-        "Pour continuer, fermez cette application ou empêchez-la de s'afficher par-dessus les autres.",
+        "Pour continuer, fermez cette application ou empêchez-la de s'afficher par-dessus les autres. "
+        "Balayez l'écran du haut vers le bas : les notifications indiquent en général son nom.",
     overlaySettings: 'Ouvrir les paramètres',
     closingIn: _closingFrench,
     signals: <AntiVirtualSignal, String>{
@@ -270,7 +273,8 @@ class AntiVirtualMessages {
     retry: 'Reintentar',
     overlayTitle: 'Otra aplicación está cubriendo esta',
     overlayMessage:
-        'Para continuar, cierra esa aplicación o impide que se muestre sobre otras aplicaciones.',
+        'Para continuar, cierra esa aplicación o impide que se muestre sobre otras aplicaciones. '
+        'Desliza hacia abajo desde la parte superior: las notificaciones suelen mostrar su nombre.',
     overlaySettings: 'Abrir ajustes',
     closingIn: _closingSpanish,
     signals: <AntiVirtualSignal, String>{

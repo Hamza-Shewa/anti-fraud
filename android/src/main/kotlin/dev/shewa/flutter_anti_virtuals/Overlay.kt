@@ -1,5 +1,6 @@
 package dev.shewa.flutter_anti_virtuals
 
+import android.annotation.TargetApi
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -7,11 +8,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.provider.Settings
-import android.view.KeyboardShortcutGroup
-import android.view.Menu
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Window
 import android.view.accessibility.AccessibilityManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.io.ByteArrayOutputStream
 
 /**
@@ -48,6 +50,18 @@ internal object OverlayRules {
 }
 
 /**
+ * Until Android 11 the app's own toasts mark touches just like another app's window (12 made toasts
+ * trusted). A toast is gone after a few seconds, so there a mark counts once it has lasted longer
+ * than that.
+ */
+internal object Toasts {
+    /** The longest toast takes 3.5 seconds, plus its animation. */
+    const val LONGEST_MS = 4_000L
+
+    fun lookLikeOverlays(sdk: Int): Boolean = sdk < Build.VERSION_CODES.S
+}
+
+/**
  * Tells the listener when a touch arrives while another app's window covers the activity, and when
  * one arrives after it is gone. Needs no permission: the system marks the touches. Touches are read
  * before the view hierarchy, so also those `filterTouchesWhenObscured` drops.
@@ -58,8 +72,21 @@ internal class OverlayWatcher(
 ) {
     private var activity: Activity? = null
     private var listener: ((Boolean) -> Unit)? = null
-    private var installed: TouchReader? = null
+    private var installed: WindowReader? = null
+    // What the last touches said. Kept when the activity is replaced, because an overlay stays.
     private var covered = false
+    private var markedSince: Long? = null
+    private val back = BackGesture(sdk)
+
+    /**
+     * Keeps Back away from the app while a prompt covers it. Otherwise a user who wants to close the
+     * prompt leaves the page under it.
+     */
+    var holdBack = false
+        set(value) {
+            field = value
+            syncBack()
+        }
 
     fun attach(next: Activity) {
         uninstall()
@@ -73,7 +100,7 @@ internal class OverlayWatcher(
     }
 
     fun listen(onOverlay: (Boolean) -> Unit) {
-        uninstall()
+        stop()
         listener = onOverlay
         install()
     }
@@ -81,52 +108,81 @@ internal class OverlayWatcher(
     fun stop() {
         uninstall()
         listener = null
+        covered = false
+        markedSince = null
+        // Whoever asked for it is gone too, also after a hot restart.
+        holdBack = false
     }
 
     private fun install() {
         if (listener == null) return
         val window = activity?.window ?: return
         val original = window.callback ?: return
-        installed = TouchReader(original, ::onTouch).also { window.callback = it }
+        installed = WindowReader(original, this).also { window.callback = it }
+        syncBack()
     }
 
     private fun uninstall() {
         val reader = installed ?: return
         installed = null
-        covered = false
-        reader.onTouch = null
+        syncBack()
+        reader.watcher = null
         // Somebody may have wrapped the callback after us. Ours then stays in the chain and only
         // passes events on.
         val window = activity?.window ?: return
         if (window.callback === reader) window.callback = reader.original
     }
 
+    private fun syncBack() = back.hold(activity.takeIf { holdBack && installed != null })
+
     private fun onTouch(event: MotionEvent) {
         val current = activity ?: return
         val now = OverlayRules.read(event.actionMasked, event.flags, sdk) { assisted(current) } ?: return
+        if (now) {
+            val since = markedSince ?: event.eventTime.also { markedSince = it }
+            if (Toasts.lookLikeOverlays(sdk) && event.eventTime - since < Toasts.LONGEST_MS) return
+        } else {
+            markedSince = null
+        }
         // Every covered touch is reported, because the Dart side may have been told to look again.
         if (now || covered) listener?.invoke(now)
         covered = now
     }
 
-    /** Passes everything on to [original] and shows the touches to [onTouch] first. */
-    private class TouchReader(
-        val original: Window.Callback,
-        var onTouch: ((MotionEvent) -> Unit)?
-    ) : Window.Callback by original {
+    private class WindowReader(
+        original: Window.Callback,
+        var watcher: OverlayWatcher?
+    ) : PassThroughCallback(original) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            onTouch?.invoke(event)
-            return original.dispatchTouchEvent(event)
+            watcher?.onTouch(event)
+            return super.dispatchTouchEvent(event)
         }
 
-        // Kotlin's delegation leaves out the default methods of a Java interface.
-        override fun onProvideKeyboardShortcuts(
-            data: MutableList<KeyboardShortcutGroup>?, menu: Menu?, deviceId: Int
-        ) = original.onProvideKeyboardShortcuts(data, menu, deviceId)
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+            (watcher?.holdBack == true && event.keyCode == KeyEvent.KEYCODE_BACK) || super.dispatchKeyEvent(event)
+    }
+}
 
-        override fun onPointerCaptureChanged(hasCapture: Boolean) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) original.onPointerCaptureChanged(hasCapture)
-        }
+/**
+ * Holds the Back gesture on Android 13 and later, where apps that opted in to predictive back get
+ * it from a dispatcher instead of as a key.
+ */
+private class BackGesture(private val sdk: Int) {
+    private var release: (() -> Unit)? = null
+
+    /** Holds Back in [activity], or releases it when that is null. */
+    fun hold(activity: Activity?) {
+        release?.invoke()
+        release = if (activity == null || sdk < Build.VERSION_CODES.TIRAMISU) null else register(activity)
+    }
+
+    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private fun register(activity: Activity): () -> Unit {
+        val dispatcher = activity.onBackInvokedDispatcher
+        val ignore = OnBackInvokedCallback {}
+        // Above the callback that Flutter registers for its navigator.
+        dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, ignore)
+        return { dispatcher.unregisterOnBackInvokedCallback(ignore) }
     }
 }
 

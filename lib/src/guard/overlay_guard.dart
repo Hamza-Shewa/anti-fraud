@@ -27,7 +27,12 @@ class OverlayPrompt {
 
 /// Shows a prompt over [child] while another app's window is on top of the
 /// app, and removes it when that window is gone. [child] stays mounted and
-/// keeps its state; it cannot be used meanwhile.
+/// keeps its state; meanwhile it gets no touches and no Back button.
+///
+/// Give it a bounded size, such as a page or the `builder` of `MaterialApp`,
+/// not a place inside a scroll view. It covers what is inside [child]: a dialog
+/// or sheet opened from a guarded page belongs to the navigator above it and
+/// stays usable, so put the guard in `MaterialApp.builder` to cover those too.
 ///
 /// ```dart
 /// OverlayGuard(
@@ -72,7 +77,7 @@ class OverlayGuard extends StatefulWidget {
 
   /// Replaces the built-in screen. The result is laid out over the dimmed
   /// app, so it can be a dialog (`AlertDialog`) or a widget that fills the
-  /// screen.
+  /// screen. Material dialogs need a `MaterialApp` above the guard.
   final OverlayPromptBuilder? builder;
 
   /// Show the button that opens the overlay settings on the built-in screen.
@@ -85,7 +90,7 @@ class OverlayGuard extends StatefulWidget {
   final Locale? locale;
 
   /// Called with true when an overlay is detected and with false when the
-  /// prompt closes.
+  /// prompt closes, which does not prove that the overlay is gone.
   final ValueChanged<bool>? onChanged;
 
   /// Called when watching fails. Without it the error is reported through
@@ -99,7 +104,12 @@ class OverlayGuard extends StatefulWidget {
 class _OverlayGuardState extends State<OverlayGuard>
     with WidgetsBindingObserver {
   StreamSubscription<bool>? _subscription;
+
+  /// How many prompts are up. The Back button is held until the last one closes.
+  static int _prompts = 0;
+
   bool _covered = false;
+  FocusNode? _focusBefore;
   bool _wasInBackground = false;
 
   late final OverlayPrompt _prompt = OverlayPrompt(
@@ -126,6 +136,7 @@ class _OverlayGuardState extends State<OverlayGuard>
     _stop();
     if (!_covered) return;
     _covered = false;
+    _onPromptChanged();
     // The callback may call setState, which is not allowed during a build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onChanged?.call(false);
@@ -136,6 +147,7 @@ class _OverlayGuardState extends State<OverlayGuard>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stop();
+    if (_covered) _holdBack(false);
     super.dispose();
   }
 
@@ -167,7 +179,32 @@ class _OverlayGuardState extends State<OverlayGuard>
   void _setCovered(bool covered) {
     if (!mounted || covered == _covered) return;
     setState(() => _covered = covered);
+    _onPromptChanged();
     widget.onChanged?.call(covered);
+  }
+
+  void _onPromptChanged() {
+    _holdBack(_covered);
+    if (_covered) {
+      _focusBefore = FocusManager.instance.primaryFocus;
+      return;
+    }
+    final focus = _focusBefore;
+    _focusBefore = null;
+    // The app can take the focus again once it is rebuilt without the prompt.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (focus?.context?.mounted ?? false) focus!.requestFocus();
+    });
+  }
+
+  void _holdBack(bool hold) {
+    _prompts += hold ? 1 : -1;
+    if (_prompts != (hold ? 1 : 0)) return;
+    unawaited(
+      FlutterAntiVirtualsPlatform.instance
+          .holdBackButton(hold)
+          .then<void>((_) {}, onError: _reportError),
+    );
   }
 
   void _reportError(Object error, StackTrace stackTrace) {
@@ -204,14 +241,18 @@ class _OverlayGuardState extends State<OverlayGuard>
           child: ModalBarrier(dismissible: false, color: Color(0x8A000000)),
         ),
         Positioned.fill(
-          child: Builder(
-            builder: (context) =>
-                widget.builder?.call(context, _prompt) ??
-                _DefaultOverlayScreen(
-                  prompt: _prompt,
-                  messages: _resolveMessages(),
-                  showSettings: widget.showSettings,
-                ),
+          // Lets a hardware keyboard or a switch reach the buttons.
+          child: FocusScope(
+            autofocus: true,
+            child: Builder(
+              builder: (context) =>
+                  widget.builder?.call(context, _prompt) ??
+                  _DefaultOverlayScreen(
+                    prompt: _prompt,
+                    messages: _resolveMessages(),
+                    showSettings: widget.showSettings,
+                  ),
+            ),
           ),
         ),
       ],

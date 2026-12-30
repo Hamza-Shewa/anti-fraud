@@ -75,6 +75,11 @@ abstract class FlutterAntiVirtualsPlatform extends PlatformInterface {
   /// apps. Returns false where there is no such screen.
   Future<bool> openOverlaySettings() async => false;
 
+  /// Keeps the Back button away from the app while [hold] is true, so that it
+  /// does not leave a page under an overlay prompt. Does nothing on platforms
+  /// without overlay detection.
+  Future<void> holdBackButton(bool hold) async {}
+
   /// The app's own launcher icon as an encoded image, or null where it is not
   /// available.
   Future<Uint8List?> appIcon() async => null;

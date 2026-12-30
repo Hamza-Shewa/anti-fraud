@@ -23,7 +23,7 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
     private lateinit var screenshotChannel: EventChannel
     private val screenshots = ScreenshotWatcher()
     private lateinit var overlayChannel: EventChannel
-    private val overlays = OverlayWatcher()
+    internal val overlays = OverlayWatcher()
     private val protector = ScreenProtector()
     private var activity: Activity? = null
     private lateinit var context: Context
@@ -219,6 +219,10 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
             "setScreenProtection" -> {
                 val config = ScreenProtectionConfig.from(call.arguments as? Map<String, Any?>)
                 result.success(protector.apply(config))
+            }
+            "holdBackButton" -> {
+                overlays.holdBack = call.arguments == true
+                result.success(null)
             }
             "openOverlaySettings" -> result.success(OverlaySettings.open(activity, context))
             "appIcon" -> {

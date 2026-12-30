@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
 import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +14,7 @@ class _FakePlatform extends FlutterAntiVirtualsPlatform
   Set<AntiVirtualSignal> detected = {};
   Uint8List? icon;
   int settingsOpened = 0;
+  final backHeld = <bool>[];
 
   @override
   Stream<bool> get overlayChanges => overlays.stream;
@@ -23,6 +24,9 @@ class _FakePlatform extends FlutterAntiVirtualsPlatform
     settingsOpened++;
     return true;
   }
+
+  @override
+  Future<void> holdBackButton(bool hold) async => backHeld.add(hold);
 
   @override
   Future<Uint8List?> appIcon() async => icon;
@@ -328,6 +332,79 @@ void main() {
       expect(find.text(english.overlayTitle), findsNothing);
     });
 
+    testWidgets('Back is held exactly as long as a prompt is up', (
+      tester,
+    ) async {
+      Widget build({bool first = true, bool second = true}) => MaterialApp(
+        home: Column(
+          children: [
+            Expanded(
+              child: OverlayGuard(enabled: first, child: const SizedBox()),
+            ),
+            if (second) const Expanded(child: OverlayGuard(child: SizedBox())),
+          ],
+        ),
+      );
+      await tester.pumpWidget(build());
+      expect(platform.backHeld, isEmpty);
+      await overlay(tester, true);
+      expect(platform.backHeld, [true]);
+      // One of the two prompts goes away, then the other.
+      await tester.pumpWidget(build(second: false));
+      expect(platform.backHeld, [true]);
+      await tester.pumpWidget(build(first: false, second: false));
+      expect(platform.backHeld, [true, false]);
+    });
+
+    testWidgets('a text field gets its focus back when the prompt closes', (
+      tester,
+    ) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await pump(
+        tester,
+        OverlayGuard(
+          child: Material(child: TextField(focusNode: focus)),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(focus.hasFocus, isTrue);
+      await overlay(tester, true);
+      expect(focus.hasFocus, isFalse);
+      await overlay(tester, false);
+      expect(focus.hasFocus, isTrue);
+    });
+
+    testWidgets('a keyboard reaches the prompt above the navigator', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OverlayGuard(child: child!),
+          home: const _Counter(),
+        ),
+      );
+      await overlay(tester, true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(platform.settingsOpened, 1);
+    });
+
+    testWidgets('follows a change of the device language', (tester) async {
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await pump(tester, const OverlayGuard(child: SizedBox()));
+      await overlay(tester, true);
+      tester.platformDispatcher.localesTestValue = const [Locale('ar')];
+      await tester.pump();
+      expect(
+        find.text(AntiVirtualMessages.arabic.overlayTitle),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('switching it off closes the prompt and stops watching', (
       tester,
     ) async {
@@ -420,6 +497,20 @@ void main() {
       await overlay(tester, true);
       expect(find.text(english.overlayTitle), findsOneWidget);
       expect(find.text(english.overlaySettings), findsNothing);
+    });
+
+    testWidgets('a failing overlay watcher reaches onError', (tester) async {
+      final errors = <Object>[];
+      await pump(
+        tester,
+        AntiVirtualGuard(
+          detectOverlays: true,
+          onError: (error, _) => errors.add(error),
+          child: const SizedBox(),
+        ),
+      );
+      platform.overlays.addError('no window');
+      expect(errors, ['no window']);
     });
 
     testWidgets('overlayBuilder replaces the prompt', (tester) async {

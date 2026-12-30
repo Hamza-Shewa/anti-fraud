@@ -228,6 +228,22 @@ void main() {
       expect(calls, ['openOverlaySettings', 'appIcon']);
     });
 
+    test('Back is held and released on Android only', () async {
+      final held = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'holdBackButton');
+        held.add(call.arguments);
+        return null;
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(true);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(true);
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(false);
+      expect(held, [true, false]);
+      await _SilentPlatform().holdBackButton(true);
+    });
+
     test('iOS is never asked and never emits', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       var calls = 0;

@@ -146,10 +146,14 @@ class FlutterAntiVirtuals {
   ///
   /// Android tells apps about overlays only through touches, and does not say
   /// which app the window belongs to. Nothing is emitted before the user
-  /// touches your app, nor when the overlay keeps every touch to itself, and
-  /// another app's picture-in-picture video counts as an overlay too. The
-  /// windows of accessibility services do not; Android 7.0 to 8.0 cannot tell
-  /// them apart, so nothing is reported there while such a service is on. While
+  /// touches your app, nor when the touch never arrives: an overlay can keep it
+  /// to itself, and Android 12 and later drop touches that pass through nearly
+  /// opaque overlays.
+  ///
+  /// Up to Android 11 your app's own toasts look like an overlay, so there true
+  /// is emitted once touches have been covered for four seconds. The windows of
+  /// accessibility services do not count; Android 7.0 to 8.0 cannot tell them
+  /// apart, so nothing is reported there while such a service is on. While
   /// [ScreenProtectionOptions.hideOverlayWindows] is on (Android 12 and
   /// later), overlays are hidden and so not reported.
   ///

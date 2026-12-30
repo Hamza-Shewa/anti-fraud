@@ -13,10 +13,11 @@
 * `AntiVirtualMessages` has `overlayTitle`, `overlayMessage` and
   `overlaySettings`, and `AntiVirtualMessages.forDevice` picks the device's
   language.
-* Fix: on Android 7.0 to 8.0 `protectScreen` ignored the taps of people who
-  use an accessibility service that draws on the screen, because those versions
-  report its windows as overlays. Touches are no longer filtered there while
-  such a service is on.
+* Changed: on Android 7.0 to 8.0 `protectScreen` no longer drops touches that
+  pass through an overlay while an accessibility service is on. Those versions
+  report the service's own windows as overlays, so its users could not tap
+  anything. The cost is that nobody with such a service gets this protection
+  there; Android 8.1 and later are not affected.
 
 ## 0.4.0
 

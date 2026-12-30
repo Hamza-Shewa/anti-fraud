@@ -184,8 +184,10 @@ class AntiVirtualGuard extends StatefulWidget {
 
   /// Android: cover the app with a prompt when a touch shows that another
   /// app's window is on top of it, until that window is gone. Off by default,
-  /// because harmless apps (chat bubbles, screen dimmers, picture-in-picture
-  /// video) cover yours too. Needs no permission. See
+  /// because harmless apps (chat bubbles, screen dimmers) cover yours too.
+  /// Needs no permission. The touch that brings up the prompt still reaches
+  /// your app; [ScreenProtectionOptions.filterObscuredTouches] keeps such
+  /// touches out. See
   /// [FlutterAntiVirtuals.overlayChanges] for what Android can and cannot
   /// tell, and [OverlayGuard] for the same prompt without the scans.
   ///
@@ -201,8 +203,10 @@ class AntiVirtualGuard extends StatefulWidget {
   /// [OverlayPrompt.openSettings].
   final bool showOverlaySettings;
 
-  /// Called with true when an overlay is detected and with false when it is
-  /// gone (only with [detectOverlays]).
+  /// Called with true when an overlay is detected and with false when the
+  /// prompt closes (only with [detectOverlays]). It also closes when the user
+  /// tries again or comes back to the app, so false does not prove that the
+  /// overlay is gone. Do not unlock anything on it.
   final ValueChanged<bool>? onOverlayChanged;
 
   /// Waits this long after a network change before scanning, so a burst of
