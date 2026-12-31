@@ -117,6 +117,8 @@ internal class RulesTest {
     @Test
     fun virtualMasterIsAKnownCloner() {
         assertTrue("com.clone.android.dual.space" in KnownPackages.cloners)
+        // VMOS+ and VPhoneOS, by their Google Play ids.
+        assertTrue(KnownPackages.cloners.containsAll(listOf("com.vmos.virtual", "com.yoyo.snake.rush")))
     }
 }
 
@@ -322,6 +324,94 @@ internal class EmulatorRulesTest {
         assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMID" to "0"))).isEmpty())
         assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMPKG" to "com.example.app"))).isEmpty())
         assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMPKG" to "", "VMID" to "0"))).isEmpty())
+    }
+
+    // What the same app saw on the Pixel 6a itself (Android 17). Android 7 to 17 emulators answer the same.
+    private val phone = pixel.copy(
+        sdkInt = 37, processId = 32616, procSelf = "32616", systemLabel = "u:object_r:system_file:s0"
+    )
+
+    /** VMOS+ 1.2.4 with Android 15, which copies the identity of the phone. */
+    private val vmosPlus = phone.copy(
+        sdkInt = 35, hardware = "vkhw", properties = mapOf("ro.hardware" to "vkhw", "qemu.hw.mainkeys" to "0"),
+        existingFiles = setOf("/system/bin/vmos_fuse_bridge"), processId = 1332, procSelf = "1363",
+        openPaths = setOf("/", "/proc/version")
+    )
+
+    /** VPhoneOS 5.3.2 with Android 7.1.2, where every app may read /proc/version. */
+    private val vPhoneOs = phone.copy(
+        sdkInt = 25, existingFiles = setOf("/ueventd.titan.rc"), processId = 3743, procSelf = "3774",
+        systemLabel = null, selinuxEnforce = "1", openPaths = setOf("/", "/proc/version")
+    )
+
+    @Test
+    fun aPhoneIsClean() {
+        assertTrue(EmulatorRules.details(phone).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(sdkInt = 24, openPaths = setOf("/proc/version"))).isEmpty())
+    }
+
+    @Test
+    fun vmosPlusAndVPhoneOsAreReported() {
+        assertEquals(
+            listOf(
+                "/proc/self is 1363 in process 1332", "VMOS file /system/bin/vmos_fuse_bridge", "emulator hardware vkhw",
+                "opens / despite the app sandbox", "opens /proc/version despite the app sandbox", "qemu.hw.mainkeys set"
+            ),
+            EmulatorRules.details(vmosPlus).sorted()
+        )
+        assertEquals(
+            listOf(
+                "/proc/self is 3774 in process 3743", "VPhoneOS file /ueventd.titan.rc", "opens / despite the app sandbox"
+            ),
+            EmulatorRules.details(vPhoneOs).sorted()
+        )
+        assertTrue(
+            EmulatorRules.FILES.keys.containsAll(listOf("/system/bin/vmos_fuse_bridge", "/ueventd.titan.rc"))
+        )
+    }
+
+    /** A virtual machine app that nobody has seen yet has no known name, file or property. */
+    @Test
+    fun aVirtualMachineAppIsRecognisedWithoutItsName() {
+        assertEquals(
+            listOf("/proc/self is 1363 in process 1332"),
+            EmulatorRules.details(phone.copy(processId = 1332, procSelf = "1363"))
+        )
+        val otherAppsData = "u:object_r:app_data_file:s0:c3,c257,c512,c768"
+        assertEquals(
+            listOf("/system belongs to an app"),
+            EmulatorRules.details(phone.copy(systemLabel = otherAppsData))
+        )
+        assertEquals(
+            listOf("opens / despite the app sandbox", "opens /proc/version despite the app sandbox"),
+            EmulatorRules.details(phone.copy(sdkInt = 28, openPaths = setOf("/", "/proc/version"))).sorted()
+        )
+    }
+
+    @Test
+    fun oneOpenPathIsNotEnough() {
+        assertTrue(EmulatorRules.details(phone.copy(openPaths = setOf("/"))).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(openPaths = setOf("/proc/version"))).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(sdkInt = 27, openPaths = setOf("/", "/proc/version"))).isEmpty())
+        assertEquals(setOf("/", "/proc/version"), EmulatorRules.PROTECTED.keys)
+    }
+
+    /** A custom ROM can switch SELinux to permissive: that phone is real, only unprotected. */
+    @Test
+    fun aPhoneWithoutSelinuxProtectionIsNotAnEmulator() {
+        val open = phone.copy(openPaths = setOf("/", "/proc/version"))
+        assertTrue(EmulatorRules.details(open.copy(selinuxEnforce = "0")).isEmpty())
+        assertTrue(EmulatorRules.details(open.copy(selinuxEnforce = "0\n")).isEmpty())
+        assertEquals(2, EmulatorRules.details(open.copy(selinuxEnforce = "1")).size)
+    }
+
+    @Test
+    fun unreadableKernelAnswersAreClean() {
+        assertTrue(EmulatorRules.details(phone.copy(procSelf = null)).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(procSelf = "")).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(procSelf = "self")).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(processId = null)).isEmpty())
+        assertTrue(EmulatorRules.details(phone.copy(systemLabel = null)).isEmpty())
     }
 
     @Test

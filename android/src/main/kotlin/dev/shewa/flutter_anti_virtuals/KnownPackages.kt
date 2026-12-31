@@ -105,8 +105,16 @@ internal object KnownPackages {
         "com.applisto.appcloner.pro",
         "info.red.virtual",
         "com.cloneapp.parallel",
-        // Virtual Master, a whole Android system inside an app.
-        "com.clone.android.dual.space"
+        // Apps that run a whole Android system: Virtual Master, VMOS, VMOS+, VPhoneOS (now and as
+        // VPhoneGaGa), X8 Sandbox, F1 VM and Twoyi.
+        "com.clone.android.dual.space",
+        "com.vmos.google",
+        "com.vmos.virtual",
+        "com.yoyo.snake.rush",
+        "com.vphonegaga.titan",
+        "com.x8zs.sandbox",
+        "com.f1player",
+        "io.twoyi"
     )
 
     /** Apps preinstalled by desktop Android emulators. */
