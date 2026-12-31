@@ -120,6 +120,33 @@ internal class RulesTest {
     }
 }
 
+internal class DebugSettingsTest {
+    private fun check(sdk: Int, vararg values: Int?) =
+        Rules.debugSettings(sdk, values.mapIndexed { i, value -> "setting $i" to value })
+
+    @Test
+    fun aSettingThatIsOnIsReportedOnEveryVersion() {
+        for (sdk in listOf(24, 36, 37, 38)) {
+            assertEquals(Detection(true, details = listOf("setting 1")), check(sdk, 0, 1))
+        }
+    }
+
+    @Test
+    fun offIsBelievedUpToAndroid16() {
+        assertEquals(Detection(false), check(36, 0, 0))
+        // A setting that was never touched has no value.
+        assertEquals(Detection(false), check(24, null))
+    }
+
+    @Test
+    fun offIsUnknownFromAndroid17() {
+        // Android answers 0 to every app there, also while debugging is on.
+        assertEquals(Detection.unsupported, check(37, 0, 0))
+        assertEquals(Detection.unsupported, check(38, 0))
+        assertEquals(Detection.unsupported, check(37, null))
+    }
+}
+
 internal class FraudRulesTest {
     @Test
     fun cellularAndVoipCallsAreReported() {

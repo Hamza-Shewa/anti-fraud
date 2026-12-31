@@ -97,6 +97,21 @@ internal object Rules {
         }
     }
 
+    /** The first version on which Android can hide the debugging settings from apps. */
+    private const val HIDDEN_DEBUG_SETTINGS_SDK = 37
+
+    /**
+     * [settings] are names with their values, null for one that is not set.
+     *
+     * An update of Android 17 made these settings "always return 0 for all third-party apps", and
+     * nothing tells an app whether the phone has it. So from there on 0 means unknown, not off.
+     */
+    fun debugSettings(sdkInt: Int, settings: List<Pair<String, Int?>>): Detection {
+        val enabled = settings.filter { it.second == 1 }.map { it.first }
+        if (enabled.isEmpty() && sdkInt >= HIDDEN_DEBUG_SETTINGS_SDK) return Detection.unsupported
+        return Detection.of(enabled)
+    }
+
     fun signatureMatches(actualSha256: Collection<String>, expected: Collection<String>): Boolean {
         val wanted = expected.map { it.replace(":", "").lowercase() }.toSet()
         return actualSha256.any { it.lowercase() in wanted }
