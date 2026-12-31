@@ -18,6 +18,7 @@ import '../screen_protection_coordinator.dart';
 import '../signal.dart';
 import 'messages.dart';
 import 'overlay_guard.dart';
+import 'privacy_cover.dart';
 
 /// Builds the screen shown while [matches] (in [AntiVirtualSignal] order) are
 /// detected, for example `[vpn, mockLocation]`.
@@ -76,6 +77,9 @@ class AntiVirtualGuard extends StatefulWidget {
     this.overlayBuilder,
     this.showOverlaySettings = true,
     this.onOverlayChanged,
+    this.coverInRecents = false,
+    this.coverUnderSystemPanel = false,
+    this.privacyCoverBuilder,
     this.failClosed = false,
     this.blockOnInstalledApps = false,
     this.unmountWhileBlocked = true,
@@ -210,6 +214,18 @@ class AntiVirtualGuard extends StatefulWidget {
   /// tries again or comes back to the app, so false does not prove that the
   /// overlay is gone. Do not unlock anything on it.
   final ValueChanged<bool>? onOverlayChanged;
+
+  /// Android and iOS: hide the app behind a cover in the recent apps list
+  /// (task manager, app switcher) and while it goes there. Off by default. See
+  /// [PrivacyCover], which does the same without the scans.
+  final bool coverInRecents;
+
+  /// Android and iOS: also hide the app while the notification or settings
+  /// panel is open. Off by default. See [PrivacyCover.underSystemPanel].
+  final bool coverUnderSystemPanel;
+
+  /// Replaces the built-in cover, see [PrivacyCover.builder].
+  final PrivacyCoverBuilder? privacyCoverBuilder;
 
   /// Waits this long after a network change before scanning, so a burst of
   /// changes (a VPN coming up touches several networks) causes one scan.
@@ -489,38 +505,48 @@ class _AntiVirtualGuardState extends State<AntiVirtualGuard>
         _childAllowed && !(cover != null && widget.unmountWhileBlocked);
     return _GuardScope(
       monitor: _monitor,
-      child: OverlayGuard(
-        enabled: widget.detectOverlays && cover == null,
-        builder: widget.overlayBuilder,
-        showSettings: widget.showOverlaySettings,
-        messages: _resolveMessages(),
-        onChanged: widget.onOverlayChanged,
-        onError: (error, stackTrace) =>
-            _reportError(error, stackTrace, 'while watching for overlays'),
-        child: Stack(
-          textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
-          children: <Widget>[
-            // Not built before the first clean scan. Afterwards it stays mounted
-            // so state survives, but while covered it is hidden, unfocusable,
-            // cannot be hit and its tickers (animations) are paused.
-            if (showChild)
-              Positioned.fill(
-                child: Offstage(
-                  offstage: cover != null,
-                  child: TickerMode(
-                    enabled: cover == null,
-                    child: ExcludeFocus(
-                      excluding: cover != null,
-                      child: IgnorePointer(
-                        ignoring: cover != null,
-                        child: widget.child,
+      child: PrivacyCover(
+        inRecents: widget.coverInRecents,
+        underSystemPanel: widget.coverUnderSystemPanel,
+        builder: widget.privacyCoverBuilder,
+        onError: (error, stackTrace) => _reportError(
+          error,
+          stackTrace,
+          'while watching for the recent apps list',
+        ),
+        child: OverlayGuard(
+          enabled: widget.detectOverlays && cover == null,
+          builder: widget.overlayBuilder,
+          showSettings: widget.showOverlaySettings,
+          messages: _resolveMessages(),
+          onChanged: widget.onOverlayChanged,
+          onError: (error, stackTrace) =>
+              _reportError(error, stackTrace, 'while watching for overlays'),
+          child: Stack(
+            textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+            children: <Widget>[
+              // Not built before the first clean scan. Afterwards it stays mounted
+              // so state survives, but while covered it is hidden, unfocusable,
+              // cannot be hit and its tickers (animations) are paused.
+              if (showChild)
+                Positioned.fill(
+                  child: Offstage(
+                    offstage: cover != null,
+                    child: TickerMode(
+                      enabled: cover == null,
+                      child: ExcludeFocus(
+                        excluding: cover != null,
+                        child: IgnorePointer(
+                          ignoring: cover != null,
+                          child: widget.child,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            if (cover != null) Positioned.fill(child: cover),
-          ],
+              if (cover != null) Positioned.fill(child: cover),
+            ],
+          ),
         ),
       ),
     );

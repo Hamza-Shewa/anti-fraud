@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'flutter_anti_virtuals_method_channel.dart';
 import 'src/attestation.dart';
+import 'src/guard/privacy_cover.dart'
+    show PrivacyCoverPicture, PrivacyCoverReason;
 import 'src/report.dart';
 import 'src/scan_options.dart';
 import 'src/screen_protection.dart';
@@ -70,6 +73,24 @@ abstract class FlutterAntiVirtualsPlatform extends PlatformInterface {
   /// and false when a later touch shows that it is gone. Platforms that cannot
   /// tell never emit.
   Stream<bool> get overlayChanges => const Stream<bool>.empty();
+
+  /// Emits why the app should hide its content, and null once it is in use
+  /// again. Platforms that cannot tell never emit.
+  Stream<PrivacyCoverReason?> get coverRequests =>
+      const Stream<PrivacyCoverReason?>.empty();
+
+  /// Registers the cover [id], or changes its [picture] or its [place] in the
+  /// Flutter view (in physical pixels). The system side puts the picture up by
+  /// itself when the app leaves the screen, faster than a frame can be drawn.
+  /// Does nothing where that is not needed.
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) async {}
+
+  /// Removes the cover [id] and leaves the others in place.
+  Future<void> removeRecentsCover(int id) async {}
 
   /// Opens the system settings where apps lose the right to display over other
   /// apps. Returns false where there is no such screen.

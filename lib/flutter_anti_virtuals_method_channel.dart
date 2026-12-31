@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState;
 
 import 'flutter_anti_virtuals_platform_interface.dart';
 import 'src/attestation.dart';
+import 'src/guard/privacy_cover.dart'
+    show PrivacyCoverPicture, PrivacyCoverReason;
 import 'src/report.dart';
 import 'src/scan_options.dart';
 import 'src/screen_protection.dart';
@@ -25,6 +29,11 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
   /// Name of the event channel the native side reports overlays on.
   @visibleForTesting
   static const overlaysChannelName = 'flutter_anti_virtuals/overlays';
+
+  /// Name of the event channel the native side reports on when the app leaves
+  /// the screen.
+  @visibleForTesting
+  static const leavingChannelName = 'flutter_anti_virtuals/leaving';
 
   @override
   Future<AntiVirtualReport> scan(ScanOptions options) async {
@@ -118,6 +127,41 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
   }
 
   @override
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) => _recentsCover('setRecentsCover', <String, Object?>{
+    'id': id,
+    if (picture != null) ...{
+      'pixels': picture.pixels,
+      'width': picture.width,
+      'height': picture.height,
+    },
+    // Rounded outwards, so that no line of the app is left at an edge.
+    if (place != null) ...{
+      'left': place.left.floor(),
+      'top': place.top.floor(),
+      'viewWidth': place.right.ceil() - place.left.floor(),
+      'viewHeight': place.bottom.ceil() - place.top.floor(),
+    },
+  });
+
+  @override
+  Future<void> removeRecentsCover(int id) =>
+      _recentsCover('removeRecentsCover', id);
+
+  Future<void> _recentsCover(String method, Object arguments) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await methodChannel.invokeMethod<void>(method, arguments);
+    } on MissingPluginException {
+      // No native side, for example in a host app's widget test. The stream of
+      // requests is silent there too.
+    }
+  }
+
+  @override
   Future<void> holdBackButton(bool hold) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     await methodChannel.invokeMethod<void>('holdBackButton', hold);
@@ -156,6 +200,40 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
     overlaysChannelName,
     (event) => event == true,
   );
+
+  @override
+  Stream<PrivacyCoverReason?> get coverRequests =>
+      switch (defaultTargetPlatform) {
+        TargetPlatform.android => _leaving,
+        TargetPlatform.iOS => _inactive,
+        _ => const Stream<PrivacyCoverReason?>.empty(),
+      };
+
+  late final Stream<PrivacyCoverReason?> _leaving = _openEvents(
+    leavingChannelName,
+    (event) => switch (event) {
+      'recents' => PrivacyCoverReason.recents,
+      'panel' => PrivacyCoverReason.systemPanel,
+      _ => null,
+    },
+  );
+
+  // iOS makes the app inactive for the app switcher and for every system panel,
+  // without telling which one it is.
+  late final Stream<PrivacyCoverReason?> _inactive = () {
+    AppLifecycleListener? lifecycle;
+    late final StreamController<PrivacyCoverReason?> controller;
+    return (controller = StreamController<PrivacyCoverReason?>.broadcast(
+      onListen: () => lifecycle = AppLifecycleListener(
+        onStateChange: (state) => controller.add(
+          state == AppLifecycleState.resumed
+              ? null
+              : PrivacyCoverReason.recents,
+        ),
+      ),
+      onCancel: () => lifecycle?.dispose(),
+    )).stream;
+  }();
 
   // This is `EventChannel.receiveBroadcastStream` written out, because that
   // reports a failed activation (no native side, for example in a background

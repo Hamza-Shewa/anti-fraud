@@ -43,6 +43,7 @@ plugin: `scan_example.dart`, `guard_example.dart`, `monitor_example.dart`, and
 | [Screenshot events](#protecting-the-screen) (`screenshots`) | Android 14+ | Yes | No | No |
 | [Screen protection](#protecting-the-screen) | `FLAG_SECURE`, touch filtering, overlay hiding on Android 12+ | Blur while recorded, mirrored or in the app switcher | No, the calls do nothing | No, the calls do nothing |
 | [Overlay prompt](#when-another-app-covers-yours) (`detectOverlays`, `OverlayGuard`) | Yes, without a permission | No, other apps cannot draw over yours | No | No |
+| [Recent apps cover](#in-the-recent-apps-list) (`coverInRecents`, `PrivacyCover`) | Yes, without a permission | Yes | No | No |
 | [`verify()`](#verifying-on-your-server) signed report | Hardware key with key attestation (StrongBox or TEE) | Secure Enclave key, no attestation | Throws `UnsupportedError` | Throws `UnsupportedError` |
 | Platform attestation | Play Integrity, classic and standard, with remediation dialogs | App Attest (not on the Simulator) and a DeviceCheck token | Throws `UnsupportedError` | Throws `UnsupportedError` |
 | `forceExit` | `SystemNavigator.pop()`, or `exit(0)` with `hardExit` | `exit(0)` | `exit(0)` | Keeps the blocking screen up |
@@ -486,6 +487,59 @@ Accessibility tools keep working. The windows an accessibility service draws
 used with a screen reader. Android 7.0 to 8.0 cannot tell these windows from
 overlays. While an accessibility service is on there, no overlay is reported
 and `protectScreen` does not drop touches.
+
+### In the recent apps list
+
+The task manager shows a picture of your app that anyone holding the phone can
+read. The guard can put a cover there instead:
+
+```dart
+AntiVirtualGuard(
+  coverInRecents: true,
+  // Optional: also while the notification or settings panel is open.
+  coverUnderSystemPanel: true,
+  child: child,
+)
+```
+
+The built-in cover shows your app's icon on Android and a lock on iOS. To show
+your own view, pass `privacyCoverBuilder`. It is told which case it covers, and
+needs no buttons because nobody can tap it:
+
+```dart
+privacyCoverBuilder: (context, reason) => switch (reason) {
+  PrivacyCoverReason.recents => const BrandedCover(),
+  PrivacyCoverReason.systemPanel => const ColoredBox(color: Colors.white),
+},
+```
+
+`PrivacyCover` does the same around any widget, without scanning the device.
+Put either in `MaterialApp.builder`, so that Flutter dialogs are hidden too.
+None of this needs a permission.
+
+| | Android | iOS |
+| --- | --- | --- |
+| `coverInRecents` | The recent apps list and the way there, also with the swipe gesture. Android 7.0 and 7.1 show an empty card instead of the cover, and block screenshots | The app switcher, and every system panel |
+| `coverUnderSystemPanel` | The notification and settings panels, and other system windows that take the focus, such as the fingerprint prompt | The same as `coverInRecents`: iOS does not tell the two apart |
+
+- The app is also covered while another screen is on top of it, such as a
+  permission request, because it may go to the list from there.
+- On Android the cover is also built while it is not shown, to have a picture
+  of it ready. Animations stand still in it, and it must not contain a
+  `GlobalKey`.
+- Windows of their own lie above the cover and are not hidden: native dialogs
+  and the pop-ups of a web view. With `coverUnderSystemPanel` they take the
+  focus like a panel does, so the app behind them is covered.
+- In split screen before Android 12, the app is covered once it is out of view
+  and not while it leaves, because the unused half can look the same.
+- On Android 10 the app cannot tell that a swipe to the list was cancelled. The
+  cover goes with the first touch, or after five seconds.
+- The cover does not block screenshots. `protectScreen` does, and then Android
+  shows an empty card in the list instead of the cover. On iOS its blur lies
+  above the cover.
+- It is tested on emulators of Android 7.0 to 17. On iOS it has not been tried
+  on a device yet, and it depends on Flutter drawing the cover before the
+  system takes its picture. For a guarantee there, add `protectScreen`.
 
 ## Verifying on your server
 

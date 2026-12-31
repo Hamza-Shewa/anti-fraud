@@ -2,6 +2,7 @@ package dev.shewa.flutter_anti_virtuals
 
 import android.app.Activity
 import android.content.Context
+import android.view.View
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -24,6 +25,12 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
     private val screenshots = ScreenshotWatcher()
     private lateinit var overlayChannel: EventChannel
     internal val overlays = OverlayWatcher()
+    private lateinit var leavingChannel: EventChannel
+    internal val leaving = LeaveWatcher(later = { delay, action -> mainHandler.postDelayed(action, delay) })
+    internal val cover = InstantCover(
+        open = { activity, shown -> CoverSurfaceView.open(activity, shown) { leaving.onTouched() } },
+        whenReady = { activity, action -> activity.findViewById<View>(android.R.id.content)?.post(action) }
+    )
     private val protector = ScreenProtector()
     private var activity: Activity? = null
     private lateinit var context: Context
@@ -53,6 +60,21 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
 
             override fun onCancel(arguments: Any?) = overlays.stop()
         })
+        leavingChannel = EventChannel(binding.binaryMessenger, "flutter_anti_virtuals/leaving")
+        leavingChannel.setStreamHandler(onLeaving)
+    }
+
+    internal val onLeaving = object : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink) =
+            leaving.listen {
+                if (it == CoverReason.RECENTS) cover.show() else cover.hide()
+                events.success(it?.wire)
+            }
+
+        override fun onCancel(arguments: Any?) {
+            leaving.stop()
+            clearCovers()
+        }
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -102,13 +124,22 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         protector.attach(next) { sink?.success("capture") }
         screenshots.attach(next)
         overlays.attach(next)
+        leaving.attach(next)
+        cover.attach(next)
     }
 
     private fun detach() {
         protector.detach()
         screenshots.detach()
         overlays.detach()
+        leaving.detach()
+        cover.detach()
         activity = null
+    }
+
+    private fun clearCovers() {
+        cover.clear()
+        protector.hiddenInRecents = false
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -220,6 +251,24 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
                 val config = ScreenProtectionConfig.from(call.arguments as? Map<String, Any?>)
                 result.success(protector.apply(config))
             }
+            "setRecentsCover" -> {
+                val map = call.arguments as? Map<String, Any?> ?: emptyMap()
+                val id = (map["id"] as? Number)?.toInt()
+                val picture = CoverPicture.from(map)
+                val place = CoverPlace.from(map)
+                if (id == null || (map["pixels"] != null && (picture == null || place == null))) {
+                    result.error("bad_cover", "The cover is incomplete.", null)
+                    return
+                }
+                cover.set(id, picture, place)
+                protector.hiddenInRecents = cover.wanted
+                result.success(null)
+            }
+            "removeRecentsCover" -> {
+                (call.arguments as? Number)?.let { cover.remove(it.toInt()) }
+                protector.hiddenInRecents = cover.wanted
+                result.success(null)
+            }
             "holdBackButton" -> {
                 overlays.holdBack = call.arguments == true
                 result.success(null)
@@ -251,6 +300,9 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         screenshots.stop()
         overlayChannel.setStreamHandler(null)
         overlays.stop()
+        leavingChannel.setStreamHandler(null)
+        leaving.stop()
+        clearCovers()
         calls?.stop()
         calls = null
         watcher?.stop()
