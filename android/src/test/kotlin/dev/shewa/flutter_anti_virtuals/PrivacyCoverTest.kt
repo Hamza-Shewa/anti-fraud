@@ -3,10 +3,20 @@ package dev.shewa.flutter_anti_virtuals
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.PorterDuff
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -16,6 +26,7 @@ import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.atLeastOnce
 import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -155,6 +166,55 @@ internal class InstantCoverTest {
     }
 }
 
+internal class CoverSurfaceViewTest {
+    private val flutter = mock(FlutterView::class.java)
+    private val content = mock(ViewGroup::class.java).also {
+        `when`(it.childCount).thenReturn(1)
+        `when`(it.getChildAt(0)).thenReturn(flutter)
+    }
+    private val activity = mock(Activity::class.java).also {
+        `when`(it.findViewById<View>(android.R.id.content)).thenReturn(content)
+    }
+    private val picture = mock(CoverPicture::class.java).also {
+        `when`(it.bitmap).thenReturn(mock(Bitmap::class.java))
+    }
+    private val canvas = mock(Canvas::class.java)
+    private val holder = mock(SurfaceHolder::class.java).also {
+        val surface = mock(Surface::class.java)
+        `when`(surface.isValid).thenReturn(true)
+        `when`(it.surface).thenReturn(surface)
+        `when`(it.lockCanvas()).thenReturn(canvas)
+    }
+
+    /** What the surface does when the system has made it. */
+    private fun whenMade(shown: Boolean) {
+        mockConstruction(FrameLayout.LayoutParams::class.java).use {
+            mockConstruction(SurfaceView::class.java) { view, _ -> `when`(view.holder).thenReturn(holder) }.use {
+                val cover = CoverSurfaceView.open(activity, { shown }) {}!!
+                cover.update(picture, null)
+                verify(holder, never()).lockCanvas()
+                (cover as SurfaceHolder.Callback).surfaceChanged(holder, 0, 1, 1)
+            }
+        }
+    }
+
+    @Test
+    fun theBuffersAreMadeWhileTheAppIsInUse() {
+        // The cover needs a free one: of two, one is on the screen and one is still being given back.
+        whenMade(shown = false)
+        verify(holder, times(3)).unlockCanvasAndPost(canvas)
+        verify(canvas, times(3)).drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        verify(canvas, never()).drawBitmap(any(Bitmap::class.java), eq(0f), eq(0f), any())
+    }
+
+    @Test
+    fun aSurfaceThatComesWhileTheAppIsHiddenIsCovered() {
+        whenMade(shown = true)
+        verify(holder).unlockCanvasAndPost(canvas)
+        verify(canvas).drawBitmap(any(Bitmap::class.java), eq(0f), eq(0f), any())
+    }
+}
+
 internal class HiddenInRecentsTest {
     private val secure = WindowManager.LayoutParams.FLAG_SECURE
     private val window = mock(Window::class.java)
@@ -231,6 +291,31 @@ internal class LeaveWatcherTest {
             watcher.onActivityResumed(activity)
             assertEquals(listOf(CoverReason.RECENTS, null), seen, key)
         }
+    }
+
+    @Test
+    fun theCoverDoesNotWaitForTheSystem() {
+        // Before Android 11 this asks the system, which is busy opening the list by then.
+        val seenWhenAsked = mutableListOf<List<CoverReason?>>()
+        `when`(activity.isInPictureInPictureMode).thenAnswer { seenWhenAsked += seen.toList(); false }
+        watcher(sdk = 29).onSystemKey("recentapps")
+        assertEquals(listOf(listOf<CoverReason?>(CoverReason.RECENTS)), seenWhenAsked)
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+        // The pause can come first.
+        seen.clear()
+        seenWhenAsked.clear()
+        `when`(activity.isInMultiWindowMode).thenAnswer { seenWhenAsked += seen.toList(); false }
+        watcher(sdk = 29).onActivityPaused(activity)
+        assertEquals(List(2) { listOf<CoverReason?>(CoverReason.RECENTS) }, seenWhenAsked)
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+    }
+
+    @Test
+    fun aKeyDoesNotLeaveASmallWindowCovered() {
+        `when`(activity.isInPictureInPictureMode).thenReturn(true)
+        watcher().onSystemKey("homekey")
+        assertEquals(listOf(CoverReason.RECENTS, null), seen)
+        assertEquals(0, pending.size)
     }
 
     @Test
@@ -318,17 +403,22 @@ internal class LeaveWatcherTest {
     @Test
     fun theOtherHalfOfASplitScreenDoesNotCoverThisOne() {
         `when`(activity.isInMultiWindowMode).thenReturn(true)
-        val watcher = watcher(sdk = 28)
+        val watcher = watcher(sdk = 30)
         watcher.onWindowFocusChanged(false)
         watcher.onActivityPaused(activity)
         assertEquals(emptyList(), seen)
+        // Older versions only know it once they have asked the system.
+        val old = watcher(sdk = 29)
+        old.onWindowFocusChanged(false)
+        old.onActivityPaused(activity)
+        assertEquals(listOf(CoverReason.RECENTS, null), seen)
     }
 
     @Test
     fun aSplitScreenIsCoveredWhenItLeaves() {
         `when`(activity.isInMultiWindowMode).thenReturn(true)
         // Another app took its place, without a key.
-        val old = watcher(sdk = 28)
+        val old = watcher(sdk = 30)
         old.onActivityPaused(activity)
         old.onActivityStopped(activity)
         assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
@@ -361,6 +451,18 @@ internal class LeaveWatcherTest {
         watcher.onActivityPaused(activity)
         pending.single()()
         assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+    }
+
+    @Test
+    fun aHalfThatIsAlreadyLeavingStaysCovered() {
+        `when`(activity.isInMultiWindowMode).thenReturn(true)
+        for (sdk in listOf(29, 30)) {
+            seen.clear()
+            val watcher = watcher(sdk)
+            watcher.onSystemKey("recentapps")
+            watcher.onActivityPaused(activity)
+            assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen, "$sdk")
+        }
     }
 
     @Test

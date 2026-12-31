@@ -224,7 +224,7 @@ internal class CoverSurfaceView private constructor(
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         // New or resized, and so empty.
-        if (shown()) draw(true)
+        if (shown()) draw(true) else repeat(BUFFERS) { draw(false) }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
@@ -261,6 +261,13 @@ internal class CoverSurfaceView private constructor(
     }
 
     companion object {
+        /**
+         * The system makes a buffer when it is first drawn into, and on a busy device that took
+         * longer than the picture for the recent apps list. So they are made ahead: one is on the
+         * screen, one may still be on its way back from it, and one is free for the cover.
+         */
+        private const val BUFFERS = 3
+
         fun open(activity: Activity, shown: () -> Boolean, onTouched: () -> Unit): CoverSurface? {
             val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return null
             val flutter = flutterView(content) ?: return null
@@ -358,8 +365,14 @@ internal class LeaveWatcher(
     internal fun onSystemKey(name: String?) {
         val current = watched ?: return
         if (name != "recentapps" && name != "homekey") return
-        if (!resumed || current.isInPictureInPictureMode) return
+        if (!resumed) return
         report(CoverReason.RECENTS)
+        // Only asked now: before Android 11 the system answers this, and while it opens the list that
+        // took longer than its picture of the app.
+        if (current.isInPictureInPictureMode) {
+            report(null)
+            return
+        }
         val key = ++keys
         // Nothing follows when the key had no effect, so make sure that the app is not left covered.
         later(if (sdk == Build.VERSION_CODES.Q) SETTLE_HELD_MS else SETTLE_MS) {
@@ -385,12 +398,16 @@ internal class LeaveWatcher(
     override fun onActivityPaused(paused: Activity) {
         if (paused !== watched) return
         resumed = false
+        val before = reason
+        // The pause can come before the broadcast, and the questions below take as long as the one
+        // there.
+        if (sdk < Build.VERSION_CODES.R) report(CoverReason.RECENTS)
         when {
             // Still in view and in use, as a small window.
             paused.isInPictureInPictureMode -> report(null)
             // Before Android 12 the half of a split screen that is not touched can be paused, while
             // the user still reads it. It is covered when it stops.
-            paused.isInMultiWindowMode && sdk < Build.VERSION_CODES.S -> Unit
+            paused.isInMultiWindowMode && sdk < Build.VERSION_CODES.S -> report(before)
             else -> {
                 report(CoverReason.RECENTS)
                 // Since Android 12 an activity can enter picture-in-picture by itself, and is told so
