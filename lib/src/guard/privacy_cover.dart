@@ -28,30 +28,12 @@ class PrivacyCoverPicture {
     required this.pixels,
     required this.width,
     required this.height,
-    required this.place,
   });
 
   /// Premultiplied RGBA, [width] * [height] * 4 bytes.
   final Uint8List pixels;
   final int width;
   final int height;
-
-  /// Where it goes in the Flutter view, in physical pixels.
-  final Rect place;
-
-  Map<String, Object?> toMap() {
-    // Rounded outwards, so that no line of the app is left at an edge.
-    final left = place.left.floor(), top = place.top.floor();
-    return <String, Object?>{
-      'pixels': pixels,
-      'width': width,
-      'height': height,
-      'left': left,
-      'top': top,
-      'viewWidth': place.right.ceil() - left,
-      'viewHeight': place.bottom.ceil() - top,
-    };
-  }
 }
 
 /// Builds the view that hides the app. Nobody can tap it, so it needs no
@@ -113,7 +95,8 @@ class PrivacyCover extends StatefulWidget {
   ///
   /// On Android it is also built while it is not shown: the system photographs
   /// the app for the list faster than a frame can be drawn, so a picture of
-  /// the cover is kept ready. Animations stand still in it.
+  /// the cover is kept ready. Animations stand still in it, and it must not
+  /// contain a [GlobalKey], because it can exist twice.
   final PrivacyCoverBuilder? builder;
 
   /// Called when watching fails. Without it the error is reported through
@@ -130,9 +113,18 @@ class _PrivacyCoverState extends State<PrivacyCover> {
   ImageProvider? _icon;
   bool _iconRequested = false;
   final _picture = GlobalKey();
-  bool _pictureSent = false;
+
+  // Every cover has its own picture on the native side, so that removing one
+  // does not take away another one's.
+  static int _covers = 0;
+  final int _id = ++_covers;
+  bool _registered = false;
   bool _capturing = false;
   bool _captureAgain = false;
+  // Where the native side has the picture, once it has one.
+  Rect? _place;
+  bool _placing = false;
+  bool _following = false;
 
   @override
   void didChangeDependencies() {
@@ -148,8 +140,8 @@ class _PrivacyCoverState extends State<PrivacyCover> {
 
   @override
   void dispose() {
-    unawaited(_subscription?.cancel());
     _dropPicture();
+    unawaited(_subscription?.cancel());
     super.dispose();
   }
 
@@ -166,6 +158,13 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       (reason) => _setReason(_wants(reason) ? reason : null),
       onError: _reportError,
     );
+    if (_keepsPicture && !_registered) {
+      // Before there is a picture: Android 7 only needs to know that the app
+      // wants a cover.
+      _registered = true;
+      unawaited(_send());
+      _follow();
+    }
   }
 
   bool _wants(PrivacyCoverReason? reason) => switch (reason) {
@@ -200,13 +199,71 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       widget.inRecents && defaultTargetPlatform == TargetPlatform.android;
 
   void _dropPicture() {
-    if (!_pictureSent) return;
-    _pictureSent = false;
+    if (!_registered) return;
+    _registered = false;
+    _place = null;
     unawaited(
       FlutterAntiVirtualsPlatform.instance
-          .setRecentsCover(null)
+          .removeRecentsCover(_id)
           .then<void>((_) {}, onError: _reportError),
     );
+  }
+
+  Future<void> _send({PrivacyCoverPicture? picture, Rect? place}) async {
+    try {
+      await FlutterAntiVirtualsPlatform.instance.setRecentsCover(
+        _id,
+        picture: picture,
+        place: place,
+      );
+    } on Exception catch (error, stackTrace) {
+      _reportError(error, stackTrace);
+    }
+  }
+
+  /// Where the cover is in the Flutter view, in physical pixels.
+  Rect? _currentPlace() {
+    final box = _picture.currentContext?.findRenderObject();
+    if (!mounted || box is! RenderBox || !box.attached || !box.hasSize) {
+      return null;
+    }
+    final ratio = View.of(context).devicePixelRatio;
+    final place = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    return Rect.fromLTRB(
+      place.left * ratio,
+      place.top * ratio,
+      place.right * ratio,
+      place.bottom * ratio,
+    );
+  }
+
+  /// Looks after every frame whether the cover has moved, which it can without
+  /// being painted again: in a page transition or a list. Asks for no frames.
+  void _follow() {
+    if (_following) return;
+    _following = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _following = false;
+      if (!mounted || !_registered) return;
+      unawaited(_sendPlace());
+      _follow();
+    });
+  }
+
+  Future<void> _sendPlace() async {
+    if (_placing) return;
+    _placing = true;
+    // Again when it moved in the meantime, as no other frame may follow.
+    while (_registered && _place != null) {
+      final place = _currentPlace();
+      if (place == null || place.isEmpty || place == _place) break;
+      _place = place;
+      await _send(place: place);
+    }
+    _placing = false;
   }
 
   void _onCoverPainted() {
@@ -216,7 +273,10 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       return;
     }
     _capturing = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_capture()));
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => unawaited(_capture()))
+      // This may run after the last frame.
+      ..ensureVisualUpdate();
   }
 
   Future<void> _capture() async {
@@ -224,7 +284,6 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       final box = _picture.currentContext?.findRenderObject();
       if (!mounted || box is! RenderRepaintBoundary || box.size.isEmpty) return;
       final ratio = View.of(context).devicePixelRatio;
-      final origin = box.localToGlobal(Offset.zero);
       // Sharp enough for a card in the list, and a quarter of the memory.
       final image = await box.toImage(pixelRatio: math.min(ratio, 1.5));
       final width = image.width, height = image.height;
@@ -234,15 +293,16 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       } finally {
         image.dispose();
       }
-      if (data == null || !mounted || !_keepsPicture) return;
-      _pictureSent = true;
-      await FlutterAntiVirtualsPlatform.instance.setRecentsCover(
-        PrivacyCoverPicture(
+      final place = _currentPlace();
+      if (data == null || place == null || !_registered) return;
+      _place = place;
+      await _send(
+        picture: PrivacyCoverPicture(
           pixels: data.buffer.asUint8List(),
           width: width,
           height: height,
-          place: origin * ratio & box.size * ratio,
         ),
+        place: place,
       );
     } on Exception catch (error, stackTrace) {
       _reportError(error, stackTrace);

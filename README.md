@@ -514,8 +514,8 @@ privacyCoverBuilder: (context, reason) => switch (reason) {
 ```
 
 `PrivacyCover` does the same around any widget, without scanning the device.
-Put either in `MaterialApp.builder`, so that dialogs are hidden too. None of
-this needs a permission.
+Put either in `MaterialApp.builder`, so that Flutter dialogs are hidden too.
+None of this needs a permission.
 
 | | Android | iOS |
 | --- | --- | --- |
@@ -525,9 +525,21 @@ this needs a permission.
 - The app is also covered while another screen is on top of it, such as a
   permission request, because it may go to the list from there.
 - On Android the cover is also built while it is not shown, to have a picture
-  of it ready. Animations stand still in it.
+  of it ready. Animations stand still in it, and it must not contain a
+  `GlobalKey`.
+- Windows of their own lie above the cover and are not hidden: native dialogs
+  and the pop-ups of a web view. With `coverUnderSystemPanel` they take the
+  focus like a panel does, so the app behind them is covered.
+- In split screen before Android 12, the app is covered once it is out of view
+  and not while it leaves, because the unused half can look the same.
+- On Android 10 the app cannot tell that a swipe to the list was cancelled. The
+  cover goes with the first touch, or after five seconds.
 - The cover does not block screenshots. `protectScreen` does, and then Android
-  shows an empty card in the list instead of the cover.
+  shows an empty card in the list instead of the cover. On iOS its blur lies
+  above the cover.
+- It is tested on emulators of Android 7.0 to 17. On iOS it has not been tried
+  on a device yet, and it depends on Flutter drawing the cover before the
+  system takes its picture. For a guarantee there, add `protectScreen`.
 
 ## Verifying on your server
 

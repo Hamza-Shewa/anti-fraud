@@ -127,9 +127,38 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
   }
 
   @override
-  Future<void> setRecentsCover(PrivacyCoverPicture? picture) async {
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) => _recentsCover('setRecentsCover', <String, Object?>{
+    'id': id,
+    if (picture != null) ...{
+      'pixels': picture.pixels,
+      'width': picture.width,
+      'height': picture.height,
+    },
+    // Rounded outwards, so that no line of the app is left at an edge.
+    if (place != null) ...{
+      'left': place.left.floor(),
+      'top': place.top.floor(),
+      'viewWidth': place.right.ceil() - place.left.floor(),
+      'viewHeight': place.bottom.ceil() - place.top.floor(),
+    },
+  });
+
+  @override
+  Future<void> removeRecentsCover(int id) =>
+      _recentsCover('removeRecentsCover', id);
+
+  Future<void> _recentsCover(String method, Object arguments) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
-    await methodChannel.invokeMethod<void>('setRecentsCover', picture?.toMap());
+    try {
+      await methodChannel.invokeMethod<void>(method, arguments);
+    } on MissingPluginException {
+      // No native side, for example in a host app's widget test. The stream of
+      // requests is silent there too.
+    }
   }
 
   @override

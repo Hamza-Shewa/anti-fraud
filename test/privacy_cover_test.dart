@@ -18,15 +18,27 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 class _FakePlatform extends FlutterAntiVirtualsPlatform
     with MockPlatformInterfaceMixin {
   final requests = StreamController<PrivacyCoverReason?>.broadcast(sync: true);
-  final pictures = <PrivacyCoverPicture?>[];
+  // What the native side has, by cover.
+  final covers = <int, ({PrivacyCoverPicture? picture, Rect? place})>{};
+  var captures = 0;
   Uint8List? icon;
 
   @override
   Stream<PrivacyCoverReason?> get coverRequests => requests.stream;
 
   @override
-  Future<void> setRecentsCover(PrivacyCoverPicture? picture) async =>
-      pictures.add(picture);
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) async {
+    if (picture != null) captures++;
+    final old = covers[id];
+    covers[id] = (picture: picture ?? old?.picture, place: place ?? old?.place);
+  }
+
+  @override
+  Future<void> removeRecentsCover(int id) async => covers.remove(id);
 
   @override
   Future<Uint8List?> appIcon() async => icon;
@@ -296,15 +308,108 @@ void main() {
       await tester.pumpWidget(cover(red));
       await settle(tester);
 
-      final picture = platform.pictures.single!;
+      final (:picture!, :place) = platform.covers.values.single;
       // 100 x 180 at the reduced resolution of 1.5.
       expect([picture.width, picture.height], [150, 270]);
       expect(picture.pixels, hasLength(150 * 270 * 4));
       expect(picture.pixels.take(4), [255, 0, 0, 255]);
-      expect(picture.toMap(), containsPair('top', 60));
-      expect(picture.toMap(), containsPair('left', 0));
-      expect(picture.toMap(), containsPair('viewWidth', 300));
-      expect(picture.toMap(), containsPair('viewHeight', 540));
+      expect(place, const Rect.fromLTRB(0, 60, 300, 600));
+    });
+
+    testWidgets('a cover is known before its picture is ready', (tester) async {
+      await tester.pumpWidget(cover(red));
+      expect(platform.covers.values.single.picture, isNull);
+    });
+
+    testWidgets('removing one cover leaves the others', (tester) async {
+      Widget page({required bool open}) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: PrivacyCover(
+          builder: (_, _) => const ColoredBox(color: red),
+          child: open ? cover(blue) : const SizedBox(),
+        ),
+      );
+      await tester.pumpWidget(page(open: false));
+      await settle(tester);
+      final app = platform.covers.keys.single;
+      await tester.pumpWidget(page(open: true));
+      await settle(tester);
+      expect(platform.covers, hasLength(2));
+      expect(platform.covers[app]!.picture!.pixels.take(4), [255, 0, 0, 255]);
+      await tester.pumpWidget(page(open: false));
+      expect(platform.covers.keys, [app]);
+      expect(platform.covers[app]!.picture, isNotNull);
+    });
+
+    testWidgets('follows a page to where its transition ends', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigator, home: const SizedBox()),
+      );
+      unawaited(
+        navigator.currentState!.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => cover(red),
+            transitionsBuilder: (_, animation, _, child) => SlideTransition(
+              position: animation.drive(
+                Tween(begin: const Offset(1, 0), end: Offset.zero),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await settle(tester);
+      await tester.pumpAndSettle();
+      final screen = tester.view.physicalSize;
+      expect(
+        platform.covers.values.single.place,
+        Rect.fromLTRB(
+          0,
+          20 * tester.view.devicePixelRatio,
+          screen.width,
+          screen.height,
+        ),
+      );
+      expect(platform.captures, 1);
+    });
+
+    testWidgets('a change during the capture is not lost while idle', (
+      tester,
+    ) async {
+      final color = ValueNotifier(red);
+      addTearDown(color.dispose);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: PrivacyCover(
+            builder: (_, _) => ValueListenableBuilder(
+              valueListenable: color,
+              builder: (_, value, _) => ColoredBox(color: value),
+            ),
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      color.value = blue;
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      // Time for the capture to finish, but no frames.
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.idle();
+      }
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await settle(tester);
+      expect(platform.covers.values.single.picture!.pixels.take(4), [
+        0,
+        0,
+        255,
+        255,
+      ]);
     });
 
     testWidgets('follows the cover when that changes', (tester) async {
@@ -312,24 +417,26 @@ void main() {
       await settle(tester);
       await tester.pumpWidget(cover(blue));
       await settle(tester);
-      expect(platform.pictures.last!.pixels.take(4), [0, 0, 255, 255]);
+      final blues = platform.covers.values.single.picture!.pixels.take(4);
+      expect(blues, [0, 0, 255, 255]);
       // Not once per frame.
       await tester.pump();
       await settle(tester);
-      expect(platform.pictures, hasLength(2));
+      expect(platform.captures, 2);
     });
 
     testWidgets('goes away with the flag and with the widget', (tester) async {
       await tester.pumpWidget(cover(red));
       await settle(tester);
+      expect(platform.covers, hasLength(1));
       await tester.pumpWidget(cover(red, inRecents: false, panel: true));
-      expect(platform.pictures.last, isNull);
+      expect(platform.covers, isEmpty);
 
       await tester.pumpWidget(cover(red));
       await settle(tester);
-      expect(platform.pictures.last, isNotNull);
+      expect(platform.covers.values.single.picture, isNotNull);
       await tester.pumpWidget(const SizedBox());
-      expect(platform.pictures.last, isNull);
+      expect(platform.covers, isEmpty);
     });
 
     testWidgets('cannot be seen, tapped or read out', (tester) async {
@@ -357,7 +464,7 @@ void main() {
     testWidgets('is not made on iOS', (tester) async {
       await tester.pumpWidget(cover(red));
       await settle(tester);
-      expect(platform.pictures, isEmpty);
+      expect(platform.covers, isEmpty);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
@@ -466,20 +573,7 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    test('the picture leaves no line of the app at an edge', () {
-      final map = PrivacyCoverPicture(
-        pixels: Uint8List(4),
-        width: 1,
-        height: 1,
-        place: const Rect.fromLTRB(0.6, 1.4, 1080.4, 2280.2),
-      ).toMap();
-      expect(map, containsPair('left', 0));
-      expect(map, containsPair('top', 1));
-      expect(map, containsPair('viewWidth', 1081));
-      expect(map, containsPair('viewHeight', 2280));
-    });
-
-    test('the picture goes to Android only', () async {
+    test('the picture goes to Android only, and covers every edge', () async {
       const channel = MethodChannel('flutter_anti_virtuals');
       final calls = <MethodCall>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -491,18 +585,42 @@ void main() {
         pixels: Uint8List(4),
         width: 1,
         height: 1,
-        place: const Rect.fromLTWH(0, 1, 2, 3),
       );
+      const place = Rect.fromLTRB(0.6, 1.4, 1080.4, 2280.2);
+      final device = MethodChannelFlutterAntiVirtuals();
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      await MethodChannelFlutterAntiVirtuals().setRecentsCover(picture);
+      await device.setRecentsCover(3, picture: picture, place: place);
+      await device.removeRecentsCover(3);
       expect(calls, isEmpty);
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      await MethodChannelFlutterAntiVirtuals().setRecentsCover(picture);
-      await MethodChannelFlutterAntiVirtuals().setRecentsCover(null);
-      expect(calls.map((c) => c.method).toSet(), {'setRecentsCover'});
-      expect(calls.first.arguments, picture.toMap());
-      expect(calls.last.arguments, isNull);
-      await _SilentPlatform().setRecentsCover(picture);
+      await device.setRecentsCover(3);
+      await device.setRecentsCover(3, picture: picture, place: place);
+      await device.removeRecentsCover(3);
+      expect(calls.map((c) => c.method), [
+        'setRecentsCover',
+        'setRecentsCover',
+        'removeRecentsCover',
+      ]);
+      expect(calls[0].arguments, {'id': 3});
+      expect(calls[1].arguments, {
+        'id': 3,
+        'pixels': picture.pixels,
+        'width': 1,
+        'height': 1,
+        'left': 0,
+        'top': 1,
+        'viewWidth': 1081,
+        'viewHeight': 2280,
+      });
+      expect(calls[2].arguments, 3);
+      await _SilentPlatform().setRecentsCover(3, picture: picture);
+      await _SilentPlatform().removeRecentsCover(3);
+    });
+
+    test('a missing native side is no error', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await MethodChannelFlutterAntiVirtuals().setRecentsCover(1);
+      await MethodChannelFlutterAntiVirtuals().removeRecentsCover(1);
     });
 
     test('other platforms never ask for a cover', () async {
