@@ -1,3 +1,13 @@
+## 0.5.1
+
+* This package is now called
+  [`anti_fraud`](https://pub.dev/packages/anti_fraud), and this is the last
+  version under the old name. The code is the same as in 0.5.0. To switch,
+  replace `flutter_anti_virtuals` with `anti_fraud: ^0.6.0` in `pubspec.yaml`
+  and import `package:anti_fraud/anti_fraud.dart`. The old class names still
+  work there, marked as deprecated. Signed reports keep verifying. What
+  `appDataMigrated` and App Attest keep on the device starts fresh once.
+
 ## 0.5.0
 
 * Android: tell the user when another app's window covers yours.

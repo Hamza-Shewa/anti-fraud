@@ -1,5 +1,13 @@
 # flutter_anti_virtuals
 
+> **This package is now called [`anti_fraud`](https://pub.dev/packages/anti_fraud).** 0.5.1 is the last version under the old name. New features and fixes only go to `anti_fraud`.
+>
+> 1. In `pubspec.yaml`, replace `flutter_anti_virtuals` with `anti_fraud: ^0.6.0`.
+> 2. Change the import to `package:anti_fraud/anti_fraud.dart`.
+> 3. Rename the classes: `FlutterAntiVirtuals` is `AntiFraud`, and every `AntiVirtual…` name is `AntiFraud…`. The old class names still work and are marked as deprecated, so this can wait until 1.0.0.
+>
+> Reports signed by either package verify on the same server code. The data that `appDataMigrated` and App Attest keep on the device starts fresh once: see [Moving from flutter_anti_virtuals](https://pub.dev/packages/anti_fraud#moving-from-flutter_anti_virtuals).
+
 Detects VPNs, proxies, mock locations, virtual cameras, emulators, rooted or jailbroken devices, hooking tools and other tampered environments in Flutter apps, and covers your app when something else could read it. Every finding comes with its evidence, and a signed report lets your server make the final decision.
 
 <p>

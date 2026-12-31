@@ -1,6 +1,6 @@
 name: flutter_anti_virtuals
 description: "Detects VPNs, proxies, mock location, virtual cameras, root, hooks and emulators on Android and iOS, with basic checks on desktop and the web."
-version: 0.5.0
+version: 0.5.1
 repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals
 issue_tracker: https://github.com/Hamza-Shewa/flutter-anti-virtuals/issues
 topics:
