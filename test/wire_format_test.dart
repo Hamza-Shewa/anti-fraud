@@ -1,4 +1,4 @@
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Servers read these names, and every app version in use sends them. Do not
@@ -34,7 +34,7 @@ const _payload =
 
 void main() {
   test('the keys of the signals never change', () {
-    expect(AntiVirtualSignal.values.map((signal) => signal.key), [
+    expect(AntiFraudSignal.values.map((signal) => signal.key), [
       'vpn',
       'proxy',
       'mockLocation',
@@ -62,17 +62,17 @@ void main() {
   });
 
   test('the signed text never changes', () {
-    final report = AntiVirtualReport({
-      for (final signal in AntiVirtualSignal.values)
+    final report = AntiFraudReport({
+      for (final signal in AntiFraudSignal.values)
         signal: const SignalResult(detected: false),
-      AntiVirtualSignal.vpn: const SignalResult(detected: true),
-      AntiVirtualSignal.mockLocation: const SignalResult(
+      AntiFraudSignal.vpn: const SignalResult(detected: true),
+      AntiFraudSignal.mockLocation: const SignalResult(
         detected: true,
         details: ['com.lexa.fakegps'],
         installedApps: ['com.lexa.fakegps'],
       ),
-      AntiVirtualSignal.hooked: const SignalResult.failed('check failed'),
-      AntiVirtualSignal.sideloaded: const SignalResult.unsupported(),
+      AntiFraudSignal.hooked: const SignalResult.failed('check failed'),
+      AntiFraudSignal.sideloaded: const SignalResult.unsupported(),
     });
     expect(
       SignedReport.encodePayload(
@@ -99,7 +99,7 @@ void main() {
         attested: true,
         certificateChain: ['Y2VydDE='],
       ),
-      report: const AntiVirtualReport({}),
+      report: const AntiFraudReport({}),
       attestation: attestation,
     );
 

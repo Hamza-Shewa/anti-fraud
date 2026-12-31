@@ -1,4 +1,4 @@
-group = "dev.shewa.flutter_anti_virtuals"
+group = "dev.shewa.anti_fraud"
 version = "0.5.0"
 
 buildscript {
@@ -26,7 +26,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.shewa.flutter_anti_virtuals"
+    namespace = "dev.shewa.anti_fraud"
 
     compileSdk = 36
 

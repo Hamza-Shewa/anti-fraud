@@ -171,7 +171,7 @@ void main() {
     });
 
     test('remediation names and codes match the plugin dialogs', () {
-      // flutter_anti_virtuals: PlayIntegrityDialog in lib/src/attestation.dart.
+      // anti_fraud: PlayIntegrityDialog in lib/src/attestation.dart.
       expect(
         {for (final r in PlayIntegrityRemediation.values) r.name: r.typeCode},
         {

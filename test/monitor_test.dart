@@ -3,14 +3,13 @@ import 'dart:async';
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class _Platform extends FlutterAntiVirtualsPlatform
-    with MockPlatformInterfaceMixin {
-  Set<AntiVirtualSignal> detected = {};
+class _Platform extends AntiFraudPlatform with MockPlatformInterfaceMixin {
+  Set<AntiFraudSignal> detected = {};
   Object? error;
   int scans = 0;
   final changes = StreamController<void>.broadcast(sync: true);
@@ -23,10 +22,10 @@ class _Platform extends FlutterAntiVirtualsPlatform
   Stream<void> get environmentChanges => changes.stream;
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async {
+  Future<AntiFraudReport> scan(ScanOptions options) async {
     scans++;
     if (error != null) throw error!;
-    final report = AntiVirtualReport({
+    final report = AntiFraudReport({
       for (final s in options.enabledSignals)
         s: SignalResult(detected: detected.contains(s)),
     });
@@ -38,19 +37,19 @@ class _Platform extends FlutterAntiVirtualsPlatform
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Platform platform;
-  late FlutterAntiVirtualsPlatform original;
+  late AntiFraudPlatform original;
 
   setUp(() {
-    original = FlutterAntiVirtualsPlatform.instance;
+    original = AntiFraudPlatform.instance;
     platform = _Platform();
-    FlutterAntiVirtualsPlatform.instance = platform;
+    AntiFraudPlatform.instance = platform;
   });
 
-  tearDown(() => FlutterAntiVirtualsPlatform.instance = original);
+  tearDown(() => AntiFraudPlatform.instance = original);
 
-  group('AntiVirtualMonitor', () {
+  group('AntiFraudMonitor', () {
     test('scans on start and allows a clean device', () async {
-      final monitor = AntiVirtualMonitor();
+      final monitor = AntiFraudMonitor();
       addTearDown(monitor.dispose);
       expect(monitor.value, isA<GuardScanning>());
       monitor.start();
@@ -61,17 +60,14 @@ void main() {
     });
 
     test('blocks on a blocking detection, in signal order', () async {
-      platform.detected = {
-        AntiVirtualSignal.mockLocation,
-        AntiVirtualSignal.vpn,
-      };
-      final monitor = AntiVirtualMonitor()..start();
+      platform.detected = {AntiFraudSignal.mockLocation, AntiFraudSignal.vpn};
+      final monitor = AntiFraudMonitor()..start();
       addTearDown(monitor.dispose);
       await pumpEventQueue();
       final state = monitor.value as GuardBlocked;
       expect(state.matches, [
-        AntiVirtualSignal.vpn,
-        AntiVirtualSignal.mockLocation,
+        AntiFraudSignal.vpn,
+        AntiFraudSignal.mockLocation,
       ]);
       expect(state.unverified, isFalse);
     });
@@ -79,9 +75,8 @@ void main() {
     test('a failed scan fails open unless failClosed', () async {
       platform.error = StateError('boom');
       final errors = <Object>[];
-      final open = AntiVirtualMonitor(onError: (e, _) => errors.add(e))
-        ..start();
-      final closed = AntiVirtualMonitor(
+      final open = AntiFraudMonitor(onError: (e, _) => errors.add(e))..start();
+      final closed = AntiFraudMonitor(
         failClosed: true,
         onError: (e, _) => errors.add(e),
       )..start();
@@ -95,33 +90,31 @@ void main() {
     });
 
     test('changing the policy re-decides without scanning', () async {
-      platform.detected = {AntiVirtualSignal.rooted};
-      final monitor = AntiVirtualMonitor()..start();
+      platform.detected = {AntiFraudSignal.rooted};
+      final monitor = AntiFraudMonitor()..start();
       addTearDown(monitor.dispose);
       await pumpEventQueue();
       expect(monitor.value, isA<GuardAllowed>());
-      monitor.blockOn = {AntiVirtualSignal.rooted};
-      expect((monitor.value as GuardBlocked).matches, [
-        AntiVirtualSignal.rooted,
-      ]);
+      monitor.blockOn = {AntiFraudSignal.rooted};
+      expect((monitor.value as GuardBlocked).matches, [AntiFraudSignal.rooted]);
       expect(platform.scans, 1);
     });
 
     test('reports every scan on the stream and onReport', () async {
-      final seen = <AntiVirtualReport>[];
-      final monitor = AntiVirtualMonitor(onReport: seen.add)..start();
+      final seen = <AntiFraudReport>[];
+      final monitor = AntiFraudMonitor(onReport: seen.add)..start();
       addTearDown(monitor.dispose);
       final streamed = monitor.reports.take(2).toList();
       await pumpEventQueue();
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       await monitor.rescan();
       expect(await streamed, hasLength(2));
-      expect(seen.last.detected, {AntiVirtualSignal.vpn});
+      expect(seen.last.detected, {AntiFraudSignal.vpn});
       expect(monitor.value.isBlocked, isTrue);
     });
 
     test('a new ScanOptions value rescans, an equal one does not', () async {
-      final monitor = AntiVirtualMonitor()..start();
+      final monitor = AntiFraudMonitor()..start();
       addTearDown(monitor.dispose);
       await pumpEventQueue();
       monitor.options = ScanOptions();
@@ -134,12 +127,12 @@ void main() {
 
     test('rescan() during a scan completes with the scan after it', () async {
       platform.gate = Completer<void>();
-      final monitor = AntiVirtualMonitor()..start();
+      final monitor = AntiFraudMonitor()..start();
       addTearDown(monitor.dispose);
       await pumpEventQueue();
 
       // The VPN comes up after the running scan has read the device.
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       var done = false;
       final rescan = monitor.rescan().then((_) => done = true);
       await pumpEventQueue();
@@ -160,7 +153,7 @@ void main() {
 
     test('dispose() completes a rescan() that was still waiting', () async {
       platform.gate = Completer<void>();
-      final monitor = AntiVirtualMonitor()..start();
+      final monitor = AntiFraudMonitor()..start();
       await pumpEventQueue();
       final rescan = monitor.rescan();
       monitor.dispose();
@@ -172,9 +165,8 @@ void main() {
     ) async {
       platform.gate = Completer<void>();
       final errors = <Object>[];
-      final open = AntiVirtualMonitor(onError: (e, _) => errors.add(e))
-        ..start();
-      final closed = AntiVirtualMonitor(
+      final open = AntiFraudMonitor(onError: (e, _) => errors.add(e))..start();
+      final closed = AntiFraudMonitor(
         failClosed: true,
         scanTimeout: const Duration(seconds: 2),
         onError: (e, _) => errors.add(e),
@@ -194,15 +186,15 @@ void main() {
   });
 
   group('retry', () {
-    Widget app(AntiVirtualGuard guard) => MaterialApp(home: guard);
+    Widget app(AntiFraudGuard guard) => MaterialApp(home: guard);
     const appKey = Key('app');
 
     testWidgets('the built-in screen scans again and lets the app in', (
       tester,
     ) async {
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       await tester.pumpWidget(
-        app(const AntiVirtualGuard(child: Text('app', key: appKey))),
+        app(const AntiFraudGuard(child: Text('app', key: appKey))),
       );
       await tester.pump();
       expect(find.text('Try again'), findsOneWidget);
@@ -215,10 +207,10 @@ void main() {
     });
 
     testWidgets('showRetry: false hides the button', (tester) async {
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       await tester.pumpWidget(
         app(
-          const AntiVirtualGuard(
+          const AntiFraudGuard(
             showRetry: false,
             child: Text('app', key: appKey),
           ),
@@ -229,12 +221,12 @@ void main() {
     });
 
     testWidgets('a custom screen can rescan through the guard', (tester) async {
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       await tester.pumpWidget(
         app(
-          AntiVirtualGuard(
+          AntiFraudGuard(
             blockedBuilder: (context, matches) => TextButton(
-              onPressed: () => AntiVirtualGuard.rescan(context),
+              onPressed: () => AntiFraudGuard.rescan(context),
               child: const Text('check again'),
             ),
             child: const Text('app', key: appKey),
@@ -250,11 +242,11 @@ void main() {
     });
 
     test('every shipped language has a retry label', () {
-      expect(AntiVirtualMessages.arabic.retry, isNot('Try again'));
-      expect(AntiVirtualMessages.french.retry, 'Réessayer');
-      expect(AntiVirtualMessages.spanish.retry, 'Reintentar');
+      expect(AntiFraudMessages.arabic.retry, isNot('Try again'));
+      expect(AntiFraudMessages.french.retry, 'Réessayer');
+      expect(AntiFraudMessages.spanish.retry, 'Reintentar');
       expect(
-        AntiVirtualMessages.english.copyWith(retry: 'Check again').retry,
+        AntiFraudMessages.english.copyWith(retry: 'Check again').retry,
         'Check again',
       );
     });

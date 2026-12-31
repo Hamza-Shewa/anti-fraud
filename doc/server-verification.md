@@ -10,7 +10,7 @@ report that a server can check.
 final nonce = await api.issueNonce();
 
 // 2. Scan and sign it, right before the sensitive action.
-final signed = await FlutterAntiVirtuals.instance.verify(nonce: nonce);
+final signed = await AntiFraud.instance.verify(nonce: nonce);
 
 // 3. Send it. The backend decides.
 await api.transfer(amount, attestation: signed.toJson());
@@ -114,11 +114,11 @@ every login or payment:
 
 ```dart
 // At startup: Play prepares a token provider in the background.
-await FlutterAntiVirtuals.instance
+await AntiFraud.instance
     .preparePlayIntegrity(cloudProjectNumber: 123456789012);
 
 // Later, per request:
-final signed = await FlutterAntiVirtuals.instance.verify(
+final signed = await AntiFraud.instance.verify(
   nonce: nonce,
   attestation: const AttestationOptions(
     cloudProjectNumber: 123456789012,
@@ -148,7 +148,7 @@ verified:
 
 ```dart
 // The server answered {"dialog": "getIntegrity"}.
-final result = await FlutterAntiVirtuals.instance.showPlayIntegrityDialog(
+final result = await AntiFraud.instance.showPlayIntegrityDialog(
   PlayIntegrityDialog.values.byName(response['dialog']),
 );
 // successful only means the user went through it: get a new nonce and

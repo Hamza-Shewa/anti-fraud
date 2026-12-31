@@ -9,8 +9,8 @@ import 'app_attest_verifier.dart';
 import 'checks.dart';
 import 'report_check.dart';
 
-/// Checks a report from `FlutterAntiVirtuals.verify()` on your server, in the
-/// order `doc/server-verification.md` of flutter_anti_virtuals describes,
+/// Checks a report from `AntiFraud.verify()` on your server, in the
+/// order `doc/server-verification.md` of anti_fraud describes,
 /// and stops at the first failure.
 ///
 /// ```dart

@@ -1,6 +1,6 @@
 # Security policy
 
-This repository holds two packages: the `flutter_anti_virtuals` plugin and the
+This repository holds two packages: the `anti_fraud` plugin and the
 `anti_fraud_verifier` server package. Both are covered.
 
 ## Reporting a vulnerability

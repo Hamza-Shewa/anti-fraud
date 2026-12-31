@@ -1,8 +1,8 @@
 # anti_fraud_verifier
 
 Server-side checks for the reports that
-[flutter_anti_virtuals](https://pub.dev/packages/flutter_anti_virtuals)
-signs with `FlutterAntiVirtuals.instance.verify()`. Pure Dart, so it runs in
+[anti_fraud](https://pub.dev/packages/anti_fraud)
+signs with `AntiFraud.instance.verify()`. Pure Dart, so it runs in
 any Dart backend (shelf, dart_frog, Serverpod, Cloud Run, Lambda).
 `package:anti_fraud_verifier/io.dart` adds an HTTP transport on `dart:io`
 for the clients that call Apple and Google.
@@ -204,7 +204,7 @@ if (result case Rejected(:final remediation?)) {
 
 // App
 final dialog = PlayIntegrityDialog.values.byName(response['dialog']);
-await FlutterAntiVirtuals.instance.showPlayIntegrityDialog(dialog);
+await AntiFraud.instance.showPlayIntegrityDialog(dialog);
 // then get a new nonce and verify again
 ```
 

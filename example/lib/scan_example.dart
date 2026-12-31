@@ -4,7 +4,7 @@
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 
 void main() => runApp(const ScanExampleApp());
 
@@ -33,13 +33,13 @@ class _ScanPageState extends State<_ScanPage> {
 
   // 1. A full scan with every check on (the default).
   Future<void> _scanEverything() async {
-    final report = await FlutterAntiVirtuals.instance.scan();
+    final report = await AntiFraud.instance.scan();
     setState(() => _output = _describe(report));
   }
 
   // 2. Only the checks you need, with the configuration some of them require.
   Future<void> _scanForPayments() async {
-    final report = await FlutterAntiVirtuals.instance.scan(
+    final report = await AntiFraud.instance.scan(
       ScanOptions(
         checkDeveloperOptions: false,
         checkAdb: false,
@@ -56,9 +56,7 @@ class _ScanPageState extends State<_ScanPage> {
 
   // 3. One signal.
   Future<void> _checkOne() async {
-    final result = await FlutterAntiVirtuals.instance.check(
-      AntiVirtualSignal.vpn,
-    );
+    final result = await AntiFraud.instance.check(AntiFraudSignal.vpn);
     setState(() {
       _output =
           'vpn: ${result.detected ? 'DETECTED' : 'clean'}'
@@ -71,16 +69,16 @@ class _ScanPageState extends State<_ScanPage> {
   //    here it blocks, which is the safe default for money movements.
   Future<void> _pay() async {
     const risky = {
-      AntiVirtualSignal.rooted,
-      AntiVirtualSignal.hooked,
-      AntiVirtualSignal.mockLocation,
-      AntiVirtualSignal.vpn,
-      AntiVirtualSignal.proxy,
-      AntiVirtualSignal.screenCapture,
+      AntiFraudSignal.rooted,
+      AntiFraudSignal.hooked,
+      AntiFraudSignal.mockLocation,
+      AntiFraudSignal.vpn,
+      AntiFraudSignal.proxy,
+      AntiFraudSignal.screenCapture,
     };
     String message;
     try {
-      final report = await FlutterAntiVirtuals.instance.scan();
+      final report = await AntiFraud.instance.scan();
       final found = report.detected.intersection(risky);
       message = found.isEmpty
           ? 'Payment sent.'
@@ -91,7 +89,7 @@ class _ScanPageState extends State<_ScanPage> {
     if (mounted) setState(() => _output = message);
   }
 
-  String _describe(AntiVirtualReport report) {
+  String _describe(AntiFraudReport report) {
     if (report.isClean) return 'Clean: nothing detected.';
     final lines = <String>[];
     for (final signal in report.detected) {

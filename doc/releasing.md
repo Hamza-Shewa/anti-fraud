@@ -1,14 +1,14 @@
 # Releasing
 
 This repository publishes two packages to pub.dev: the plugin
-(`flutter_anti_virtuals`, at the root) and the server-side verifier
+(`anti_fraud`, at the root) and the server-side verifier
 (`anti_fraud_verifier`, in `packages/anti_fraud_verifier`). Each one has
 its own version, changelog and tag.
 
 ## The plugin
 
 1. Bump the version in all three places: `version` in `pubspec.yaml`,
-   `s.version` in `ios/flutter_anti_virtuals.podspec` and `version` in
+   `s.version` in `ios/anti_fraud.podspec` and `version` in
    `android/build.gradle.kts`. Put the release notes under a matching
    `## <version>` heading at the top of `CHANGELOG.md`.
 2. Merge to `main` once CI is green. CI runs the Dart analysis and tests, builds
@@ -64,7 +64,7 @@ from GitHub Actions for this repository and set the tag pattern:
 
 | Package | Tag pattern |
 | --- | --- |
-| `flutter_anti_virtuals` | `v{{version}}` |
+| `anti_fraud` | `v{{version}}` |
 | `anti_fraud_verifier` | `anti_fraud_verifier-v{{version}}` |
 
 Both workflows run in a GitHub environment called `pub.dev`. Add a required

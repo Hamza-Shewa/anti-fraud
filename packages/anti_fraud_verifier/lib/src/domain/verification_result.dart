@@ -5,7 +5,7 @@ import 'play_integrity.dart';
 
 /// Why a report was rejected.
 enum RejectionReason {
-  /// Not a signed report from flutter_anti_virtuals.
+  /// Not a signed report from anti_fraud.
   malformed,
 
   /// The nonce was not issued by this server, was already used or expired.

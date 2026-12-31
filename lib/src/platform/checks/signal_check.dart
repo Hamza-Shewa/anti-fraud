@@ -5,7 +5,7 @@ import '../../signal.dart';
 /// One check written in Dart, for the platforms without native checks.
 abstract interface class SignalCheck {
   /// The signal this check answers.
-  AntiVirtualSignal get signal;
+  AntiFraudSignal get signal;
 
   Future<SignalResult> run(ScanOptions options);
 }
@@ -23,27 +23,24 @@ final class CheckRunner {
   CheckRunner(Iterable<SignalCheck> checks)
     : _checks = {for (final check in checks) check.signal: check};
 
-  final Map<AntiVirtualSignal, SignalCheck> _checks;
+  final Map<AntiFraudSignal, SignalCheck> _checks;
 
   /// The signals this runner has a check for.
-  Set<AntiVirtualSignal> get supported => _checks.keys.toSet();
+  Set<AntiFraudSignal> get supported => _checks.keys.toSet();
 
-  Future<AntiVirtualReport> scan(ScanOptions options) async {
+  Future<AntiFraudReport> scan(ScanOptions options) async {
     final signals = options.enabledSignals.toList(growable: false);
     final results = await Future.wait([
       for (final signal in signals) _run(signal, options),
     ]);
-    return AntiVirtualReport(
+    return AntiFraudReport(
       Map.unmodifiable({
         for (var i = 0; i < signals.length; i++) signals[i]: results[i],
       }),
     );
   }
 
-  Future<SignalResult> _run(
-    AntiVirtualSignal signal,
-    ScanOptions options,
-  ) async {
+  Future<SignalResult> _run(AntiFraudSignal signal, ScanOptions options) async {
     final check = _checks[signal];
     if (check == null) return const SignalResult.unsupported();
     try {

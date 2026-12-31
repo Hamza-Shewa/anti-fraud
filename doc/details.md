@@ -8,7 +8,7 @@ works and what it cannot see.
 - [Platform support](#platform-support)
 - [Installation](#installation)
 - [Scanning the device](#scanning-the-device)
-- [Blocking the app with AntiVirtualGuard](#blocking-the-app-with-antivirtualguard)
+- [Blocking the app with AntiFraudGuard](#blocking-the-app-with-antifraudguard)
 - [Using the monitor without the widget](#using-the-monitor-without-the-widget)
 - [Protecting the screen](#protecting-the-screen)
 - [Verifying on your server](#verifying-on-your-server)
@@ -20,7 +20,7 @@ works and what it cannot see.
 | Feature | Android | iOS | macOS, Windows, Linux | Web |
 | --- | --- | --- | --- | --- |
 | [Signals](#signals) checked by `scan()` and `check()` | 22 of 23 | 15 of 23 | 5 of 23 | 2 of 23 |
-| `AntiVirtualGuard` and `AntiVirtualMonitor` | Yes | Yes | Yes | Yes |
+| `AntiFraudGuard` and `AntiFraudMonitor` | Yes | Yes | Yes | Yes |
 | Live change events (`environmentChanges`), which trigger a rescan | Network, displays, recording and calls | Network, recording and displays | No, the stream never emits | No, the stream never emits |
 | [Screenshot events](#protecting-the-screen) (`screenshots`) | Android 14+ | Yes | No | No |
 | [Screen protection](#protecting-the-screen) | `FLAG_SECURE`, touch filtering, overlay hiding on Android 12+ | Blur while recorded, mirrored or in the app switcher | No, the calls do nothing | No, the calls do nothing |
@@ -47,7 +47,7 @@ failed.
 ## Installation
 
 ```sh
-flutter pub add flutter_anti_virtuals
+flutter pub add anti_fraud
 ```
 
 Android needs `minSdk` 24. The plugin declares the permissions it uses
@@ -73,11 +73,11 @@ answer, for example right before a payment.
 
 ```dart
 // One signal.
-final vpn = await FlutterAntiVirtuals.instance.check(AntiVirtualSignal.vpn);
+final vpn = await AntiFraud.instance.check(AntiFraudSignal.vpn);
 if (vpn.detected) print(vpn.details); // e.g. [VPN transport, tun0]
 
 // Several, with the evidence for each.
-final report = await FlutterAntiVirtuals.instance.scan(
+final report = await AntiFraud.instance.scan(
   ScanOptions(checkDeveloperOptions: false, checkAdb: false),
 );
 for (final signal in report.detected) {
@@ -105,13 +105,13 @@ that as an unknown device:
 ```dart
 Future<bool> deviceLooksSafe() async {
   const risky = {
-    AntiVirtualSignal.rooted,
-    AntiVirtualSignal.hooked,
-    AntiVirtualSignal.mockLocation,
-    AntiVirtualSignal.vpn,
+    AntiFraudSignal.rooted,
+    AntiFraudSignal.hooked,
+    AntiFraudSignal.mockLocation,
+    AntiFraudSignal.vpn,
   };
   try {
-    final report = await FlutterAntiVirtuals.instance.scan();
+    final report = await AntiFraud.instance.scan();
     return report.detected.intersection(risky).isEmpty &&
         report.failed.intersection(risky).isEmpty;
   } catch (_) {
@@ -162,11 +162,11 @@ second factor or slow down a payment when they fire.
   data on this device:
 
 ```dart
-final report = await FlutterAntiVirtuals.instance.scan();
-if (report.isDetected(AntiVirtualSignal.appDataMigrated)) {
+final report = await AntiFraud.instance.scan();
+if (report.isDetected(AntiFraudSignal.appDataMigrated)) {
   await signOut();
   // ... once the user has signed in again:
-  await FlutterAntiVirtuals.instance.rebindDevice();
+  await AntiFraud.instance.rebindDevice();
 }
 ```
 
@@ -174,15 +174,15 @@ The first scan after installing the app binds it, so it never fires on a
 fresh install. An app that turns backups off (`android:allowBackup="false"`)
 never sees it on Android.
 
-## Blocking the app with AntiVirtualGuard
+## Blocking the app with AntiFraudGuard
 
-`AntiVirtualGuard` scans when the app starts and covers it with a blocking
+`AntiFraudGuard` scans when the app starts and covers it with a blocking
 screen while a blocking signal is detected. Put it in `MaterialApp.builder` to
 guard the whole app, or around a single screen:
 
 ```dart
 MaterialApp(
-  builder: (context, child) => AntiVirtualGuard(
+  builder: (context, child) => AntiFraudGuard(
     options: ScanOptions(expectedSignatureSha256: ['<release cert sha256>']),
     child: child!,
   ),
@@ -208,11 +208,11 @@ reason (a debug build started from your IDE reports a debugger). Add what your
 app must refuse:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   blockOn: {
-    ...AntiVirtualGuard.defaultBlockingSignals,
-    AntiVirtualSignal.rooted,
-    if (kReleaseMode) AntiVirtualSignal.emulator,
+    ...AntiFraudGuard.defaultBlockingSignals,
+    AntiFraudSignal.rooted,
+    if (kReleaseMode) AntiFraudSignal.emulator,
   },
   child: child,
 )
@@ -233,7 +233,7 @@ The built-in screen lists what was found and has a Try again button that scans
 again (hide it with `showRetry: false`). Its text follows the device language
 and ships in English, Arabic (right to left), French and Spanish, with English
 as the fallback. Change single strings with
-`AntiVirtualMessages.english.copyWith(...)`, and pass
+`AntiFraudMessages.english.copyWith(...)`, and pass
 `locale: Localizations.localeOf(context)` if your app has its own language
 switch.
 
@@ -243,10 +243,10 @@ device could not be verified. A button on that screen can scan again through
 the nearest guard:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   blockedBuilder: (context, matches) => MyBlockedPage(
     matches: matches,
-    onRetry: () => AntiVirtualGuard.rescan(context),
+    onRetry: () => AntiFraudGuard.rescan(context),
   ),
   child: child,
 )
@@ -315,14 +315,14 @@ process.
 
 ## Using the monitor without the widget
 
-`AntiVirtualMonitor` is the guard's logic without its widget: scans on
+`AntiFraudMonitor` is the guard's logic without its widget: scans on
 resume, on network changes and on a timer, and the blocking decision. It is a
 `ValueListenable<GuardState>`, so it fits Bloc, Riverpod, a plain service, or
 a check before one action:
 
 ```dart
-final monitor = AntiVirtualMonitor(
-  blockOn: {...AntiVirtualMonitor.defaultBlockingSignals, AntiVirtualSignal.rooted},
+final monitor = AntiFraudMonitor(
+  blockOn: {...AntiFraudMonitor.defaultBlockingSignals, AntiFraudSignal.rooted},
 )..start();
 
 ValueListenableBuilder<GuardState>(
@@ -342,11 +342,11 @@ monitor.dispose();
 It takes the guard's scan and blocking settings (`options`, `blockOn`,
 `failClosed`, `rescanOnResume`, `liveMonitoring` and the rest), and they can
 change while it runs.
-Inside a guard, `AntiVirtualGuard.monitorOf(context)` returns the guard's own
+Inside a guard, `AntiFraudGuard.monitorOf(context)` returns the guard's own
 monitor.
 
 The network watcher is public as well.
-`FlutterAntiVirtuals.instance.environmentChanges` emits when the network setup
+`AntiFraud.instance.environmentChanges` emits when the network setup
 changes, the screen starts or stops being recorded or mirrored, or (Android 12
 and later) a call starts or ends. It carries no data, so call `scan()` to find
 out what changed, and it says nothing about the state that already exists when
@@ -360,11 +360,11 @@ Screens that show balances, codes or documents can be protected from
 screenshots and recording while they are visible:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   protectScreen: const ScreenProtectionOptions(),
   blockOn: {
-    ...AntiVirtualGuard.defaultBlockingSignals,
-    AntiVirtualSignal.screenCapture,
+    ...AntiFraudGuard.defaultBlockingSignals,
+    AntiFraudSignal.screenCapture,
   },
   child: child,
 )
@@ -376,7 +376,7 @@ AntiVirtualGuard(
 | iOS | Apple has no switch for this, so the app is covered with a blur while the screen is recorded or mirrored and while the app is in the app switcher |
 
 Protection also stops your own users from taking screenshots, so it is off by
-default. You can also call `FlutterAntiVirtuals.instance.protectScreen()` and
+default. You can also call `AntiFraud.instance.protectScreen()` and
 `unprotectScreen()` yourself. Requests are combined: the window stays protected
 while any guard or call still asks for it, and `unprotectScreen()` withdraws
 only its own request. On Android the plugin clears only the flags it set, so a
@@ -389,13 +389,13 @@ automation apps do not. Pass
 `ScreenProtectionOptions(filterObscuredTouches: false)` if your users need them.
 
 To learn about screenshots without blocking them, listen to
-`FlutterAntiVirtuals.instance.screenshots`. It emits after the user takes one:
+`AntiFraud.instance.screenshots`. It emits after the user takes one:
 on Android 14 and later while your activity is visible (Android then tells the
 user that the app noticed; screenshots taken through adb are not reported),
 and on iOS. It never emits elsewhere.
 
 ```dart
-FlutterAntiVirtuals.instance.screenshots.listen((_) {
+AntiFraud.instance.screenshots.listen((_) {
   analytics.log('screenshot on the card details screen');
 });
 ```
@@ -406,7 +406,7 @@ Chat bubbles, floating buttons and malicious overlays draw on top of your app.
 On Android the guard can ask the user to remove them:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   detectOverlays: true,
   onOverlayChanged: (covered) => analytics.log('overlay: $covered'),
   child: child,
@@ -419,7 +419,7 @@ button that opens the system's "Display over other apps" list
 screen, pass `overlayBuilder`. It gets the same action:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   detectOverlays: true,
   overlayBuilder: (context, prompt) => AlertDialog(
     title: const Text('Another app is covering this one'),
@@ -438,7 +438,7 @@ AntiVirtualGuard(
 Your app stays mounted under the prompt and keeps its state. It gets no touches
 and no Back button meanwhile. `OverlayGuard` takes the same builder and shows
 the prompt around a page, or the whole app from `MaterialApp.builder`, without
-scanning the device. `FlutterAntiVirtuals.instance.overlayChanges` and
+scanning the device. `AntiFraud.instance.overlayChanges` and
 `openOverlaySettings()` are there for everything else.
 
 None of this needs a permission, and that sets its limits:
@@ -479,7 +479,7 @@ The task manager shows a picture of your app that anyone holding the phone can
 read. The guard can put a cover there instead:
 
 ```dart
-AntiVirtualGuard(
+AntiFraudGuard(
   coverInRecents: true,
   // Optional: also while the notification or settings panel is open.
   coverUnderSystemPanel: true,
@@ -539,7 +539,7 @@ signs it with a key created on the device for that one request:
 
 ```dart
 final nonce = await api.issueNonce(); // single use, from your server
-final signed = await FlutterAntiVirtuals.instance.verify(nonce: nonce);
+final signed = await AntiFraud.instance.verify(nonce: nonce);
 await api.transfer(amount, report: signed.toJson());
 ```
 
@@ -554,7 +554,7 @@ To also get a token from Google or Apple bound to the same payload, pass
 `AttestationOptions`:
 
 ```dart
-final signed = await FlutterAntiVirtuals.instance.verify(
+final signed = await AntiFraud.instance.verify(
   nonce: nonce,
   attestation: const AttestationOptions(cloudProjectNumber: 123456789012),
 );
@@ -567,11 +567,11 @@ login or payment, prepare a standard request at startup and use it later:
 
 ```dart
 // At startup.
-await FlutterAntiVirtuals.instance
+await AntiFraud.instance
     .preparePlayIntegrity(cloudProjectNumber: 123456789012);
 
 // Per request.
-final signed = await FlutterAntiVirtuals.instance.verify(
+final signed = await AntiFraud.instance.verify(
   nonce: nonce,
   attestation: const AttestationOptions(
     cloudProjectNumber: 123456789012,
@@ -586,7 +586,7 @@ or repair the device's integrity. Your server reads the verdict and picks the
 dialog, and the app shows it for the token it got earlier in the same session:
 
 ```dart
-final result = await FlutterAntiVirtuals.instance.showPlayIntegrityDialog(
+final result = await AntiFraud.instance.showPlayIntegrityDialog(
   PlayIntegrityDialog.values.byName(response['dialog']), // e.g. closeUnknownAccessRisk
 );
 if (result == PlayIntegrityDialogResult.successful) {

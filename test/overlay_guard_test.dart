@@ -5,15 +5,14 @@ import 'dart:convert';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class _FakePlatform extends FlutterAntiVirtualsPlatform
-    with MockPlatformInterfaceMixin {
+class _FakePlatform extends AntiFraudPlatform with MockPlatformInterfaceMixin {
   final overlays = StreamController<bool>.broadcast(sync: true);
-  Set<AntiVirtualSignal> detected = {};
+  Set<AntiFraudSignal> detected = {};
   Uint8List? icon;
   int settingsOpened = 0;
   final backHeld = <bool>[];
@@ -34,11 +33,10 @@ class _FakePlatform extends FlutterAntiVirtualsPlatform
   Future<Uint8List?> appIcon() async => icon;
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async =>
-      AntiVirtualReport({
-        for (final s in options.enabledSignals)
-          s: SignalResult(detected: detected.contains(s)),
-      });
+  Future<AntiFraudReport> scan(ScanOptions options) async => AntiFraudReport({
+    for (final s in options.enabledSignals)
+      s: SignalResult(detected: detected.contains(s)),
+  });
 }
 
 // A 1x1 PNG.
@@ -69,17 +67,17 @@ class _CounterState extends State<_Counter> {
 
 void main() {
   late _FakePlatform platform;
-  late FlutterAntiVirtualsPlatform original;
+  late AntiFraudPlatform original;
 
   setUp(() {
-    original = FlutterAntiVirtualsPlatform.instance;
+    original = AntiFraudPlatform.instance;
     platform = _FakePlatform();
-    FlutterAntiVirtualsPlatform.instance = platform;
+    AntiFraudPlatform.instance = platform;
   });
 
-  tearDown(() => FlutterAntiVirtualsPlatform.instance = original);
+  tearDown(() => AntiFraudPlatform.instance = original);
 
-  final english = AntiVirtualMessages.english;
+  final english = AntiFraudMessages.english;
 
   Future<void> overlay(WidgetTester tester, bool covered) async {
     platform.overlays.add(covered);
@@ -308,11 +306,11 @@ void main() {
         const OverlayGuard(locale: Locale('ar', 'LY'), child: SizedBox()),
       );
       await overlay(tester, true);
-      final title = find.text(AntiVirtualMessages.arabic.overlayTitle);
+      final title = find.text(AntiFraudMessages.arabic.overlayTitle);
       expect(title, findsOneWidget);
       expect(Directionality.of(tester.element(title)), TextDirection.rtl);
       expect(
-        find.text(AntiVirtualMessages.arabic.overlaySettings),
+        find.text(AntiFraudMessages.arabic.overlaySettings),
         findsOneWidget,
       );
     });
@@ -401,10 +399,7 @@ void main() {
       await overlay(tester, true);
       tester.platformDispatcher.localesTestValue = const [Locale('ar')];
       await tester.pump();
-      expect(
-        find.text(AntiVirtualMessages.arabic.overlayTitle),
-        findsOneWidget,
-      );
+      expect(find.text(AntiFraudMessages.arabic.overlayTitle), findsOneWidget);
     });
 
     testWidgets('switching it off closes the prompt and stops watching', (
@@ -453,14 +448,14 @@ void main() {
     });
   });
 
-  group('AntiVirtualGuard.detectOverlays', () {
-    Future<void> pump(WidgetTester tester, AntiVirtualGuard guard) async {
+  group('AntiFraudGuard.detectOverlays', () {
+    Future<void> pump(WidgetTester tester, AntiFraudGuard guard) async {
       await tester.pumpWidget(MaterialApp(home: guard));
       await tester.pump();
     }
 
     testWidgets('is off by default', (tester) async {
-      await pump(tester, const AntiVirtualGuard(child: _Counter()));
+      await pump(tester, const AntiFraudGuard(child: _Counter()));
       expect(platform.overlays.hasListener, isFalse);
     });
 
@@ -468,7 +463,7 @@ void main() {
       final changes = <bool>[];
       await pump(
         tester,
-        AntiVirtualGuard(
+        AntiFraudGuard(
           detectOverlays: true,
           onOverlayChanged: changes.add,
           messages: english.copyWith(overlayTitle: 'covered!'),
@@ -490,7 +485,7 @@ void main() {
     ) async {
       await pump(
         tester,
-        const AntiVirtualGuard(
+        const AntiFraudGuard(
           detectOverlays: true,
           showOverlaySettings: false,
           child: _Counter(),
@@ -505,7 +500,7 @@ void main() {
       final errors = <Object>[];
       await pump(
         tester,
-        AntiVirtualGuard(
+        AntiFraudGuard(
           detectOverlays: true,
           onError: (error, _) => errors.add(error),
           child: const SizedBox(),
@@ -518,7 +513,7 @@ void main() {
     testWidgets('overlayBuilder replaces the prompt', (tester) async {
       await pump(
         tester,
-        AntiVirtualGuard(
+        AntiFraudGuard(
           detectOverlays: true,
           overlayBuilder: (context, prompt) => Center(
             child: TextButton(
@@ -536,10 +531,10 @@ void main() {
     });
 
     testWidgets('waits while the guard blocks the app', (tester) async {
-      platform.detected = {AntiVirtualSignal.vpn};
+      platform.detected = {AntiFraudSignal.vpn};
       await pump(
         tester,
-        const AntiVirtualGuard(detectOverlays: true, child: _Counter()),
+        const AntiFraudGuard(detectOverlays: true, child: _Counter()),
       );
       expect(find.text(english.title), findsOneWidget);
       expect(platform.overlays.hasListener, isFalse);
@@ -556,8 +551,8 @@ void main() {
 
   test('every shipped language has its own overlay texts', () {
     final all = [
-      for (final language in AntiVirtualMessages.supportedLanguages)
-        AntiVirtualMessages.forLocale(Locale(language)),
+      for (final language in AntiFraudMessages.supportedLanguages)
+        AntiFraudMessages.forLocale(Locale(language)),
     ];
     expect(all.map((m) => m.overlayTitle).toSet(), hasLength(all.length));
     expect(all.map((m) => m.overlayMessage).toSet(), hasLength(all.length));

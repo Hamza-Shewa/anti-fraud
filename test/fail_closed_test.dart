@@ -5,22 +5,20 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class _Platform extends FlutterAntiVirtualsPlatform
-    with MockPlatformInterfaceMixin {
-  Map<AntiVirtualSignal, SignalResult> results = {};
+class _Platform extends AntiFraudPlatform with MockPlatformInterfaceMixin {
+  Map<AntiFraudSignal, SignalResult> results = {};
   final protections = <ScreenProtectionOptions?>[];
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async =>
-      AntiVirtualReport({
-        for (final s in options.enabledSignals)
-          s: results[s] ?? const SignalResult(detected: false),
-      });
+  Future<AntiFraudReport> scan(ScanOptions options) async => AntiFraudReport({
+    for (final s in options.enabledSignals)
+      s: results[s] ?? const SignalResult(detected: false),
+  });
 
   @override
   Future<bool> setScreenProtection(ScreenProtectionOptions? options) async {
@@ -42,15 +40,15 @@ class _Platform extends FlutterAntiVirtualsPlatform
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Platform platform;
-  late FlutterAntiVirtualsPlatform original;
+  late AntiFraudPlatform original;
 
   setUp(() {
-    original = FlutterAntiVirtualsPlatform.instance;
+    original = AntiFraudPlatform.instance;
     platform = _Platform();
-    FlutterAntiVirtualsPlatform.instance = platform;
+    AntiFraudPlatform.instance = platform;
   });
 
-  tearDown(() => FlutterAntiVirtualsPlatform.instance = original);
+  tearDown(() => AntiFraudPlatform.instance = original);
 
   group('failed checks are unknown, not clean', () {
     test('a failed native check is parsed as failed', () {
@@ -66,13 +64,13 @@ void main() {
     });
 
     test('a requested signal missing from the native map is failed', () {
-      final report = AntiVirtualReport.fromMap(
+      final report = AntiFraudReport.fromMap(
         {
           'vpn': {'detected': false},
         },
-        requested: {AntiVirtualSignal.vpn, AntiVirtualSignal.proxy},
+        requested: {AntiFraudSignal.vpn, AntiFraudSignal.proxy},
       );
-      expect(report.failed, {AntiVirtualSignal.proxy});
+      expect(report.failed, {AntiFraudSignal.proxy});
       expect(report.detected, isEmpty);
       expect(report.isClean, isFalse);
       expect(report.toJson()['proxy'], containsPair('failed', true));
@@ -81,14 +79,14 @@ void main() {
     test(
       'a null native reply throws instead of an empty clean report',
       () async {
-        FlutterAntiVirtualsPlatform.instance = original;
-        const channel = MethodChannel('flutter_anti_virtuals');
+        AntiFraudPlatform.instance = original;
+        const channel = MethodChannel('anti_fraud');
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(channel, (call) async => null);
         addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
         await expectLater(
-          FlutterAntiVirtuals.instance.scan(),
+          AntiFraud.instance.scan(),
           throwsA(
             isA<PlatformException>().having((e) => e.code, 'code', 'no_result'),
           ),
@@ -98,11 +96,11 @@ void main() {
 
     test('the signed payload marks a failed check', () async {
       platform.results = {
-        AntiVirtualSignal.vpn: const SignalResult.failed('boom'),
+        AntiFraudSignal.vpn: const SignalResult.failed('boom'),
       };
-      final signed = await FlutterAntiVirtuals.instance.verify(
+      final signed = await AntiFraud.instance.verify(
         nonce: 'nonce-from-the-backend-0001',
-        options: ScanOptions().onlyChecking(AntiVirtualSignal.vpn),
+        options: ScanOptions().onlyChecking(AntiFraudSignal.vpn),
       );
       final payload = jsonDecode(signed.payload) as Map<String, Object?>;
       expect(payload['signals'], {
@@ -112,15 +110,15 @@ void main() {
 
     test('the signed payload marks an installed-only detection', () async {
       platform.results = {
-        AntiVirtualSignal.mockLocation: const SignalResult(
+        AntiFraudSignal.mockLocation: const SignalResult(
           detected: true,
           details: ['mock app com.lexa.fakegps'],
           installedApps: ['mock app com.lexa.fakegps'],
         ),
       };
-      final signed = await FlutterAntiVirtuals.instance.verify(
+      final signed = await AntiFraud.instance.verify(
         nonce: 'nonce-from-the-backend-0001',
-        options: ScanOptions().onlyChecking(AntiVirtualSignal.mockLocation),
+        options: ScanOptions().onlyChecking(AntiFraudSignal.mockLocation),
       );
       final payload = jsonDecode(signed.payload) as Map<String, Object?>;
       expect(payload['signals'], {
@@ -136,9 +134,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       await expectLater(
-        FlutterAntiVirtuals.instance.verify(
-          nonce: 'nonce-from-the-backend-0001',
-        ),
+        AntiFraud.instance.verify(nonce: 'nonce-from-the-backend-0001'),
         throwsUnsupportedError,
       );
     });
@@ -157,15 +153,15 @@ void main() {
 
   group('guard', () {
     const appKey = Key('app');
-    Widget app(AntiVirtualGuard guard) => MaterialApp(home: guard);
+    Widget app(AntiFraudGuard guard) => MaterialApp(home: guard);
 
     testWidgets('failClosed blocks on a failed blocking check', (tester) async {
       platform.results = {
-        AntiVirtualSignal.vpn: const SignalResult.failed('boom'),
+        AntiFraudSignal.vpn: const SignalResult.failed('boom'),
       };
       await tester.pumpWidget(
         app(
-          const AntiVirtualGuard(
+          const AntiFraudGuard(
             failClosed: true,
             child: Text('app', key: appKey),
           ),
@@ -173,17 +169,17 @@ void main() {
       );
       await tester.pump();
       expect(find.byKey(appKey, skipOffstage: false), findsNothing);
-      expect(find.text(AntiVirtualMessages.english.scanFailed), findsOneWidget);
+      expect(find.text(AntiFraudMessages.english.scanFailed), findsOneWidget);
     });
 
     testWidgets('without failClosed a failed check does not block', (
       tester,
     ) async {
       platform.results = {
-        AntiVirtualSignal.vpn: const SignalResult.failed('boom'),
+        AntiFraudSignal.vpn: const SignalResult.failed('boom'),
       };
       await tester.pumpWidget(
-        app(const AntiVirtualGuard(child: Text('app', key: appKey))),
+        app(const AntiFraudGuard(child: Text('app', key: appKey))),
       );
       await tester.pump();
       expect(find.byKey(appKey), findsOneWidget);
@@ -191,11 +187,11 @@ void main() {
 
     testWidgets('a failed non-blocking check does not block', (tester) async {
       platform.results = {
-        AntiVirtualSignal.adb: const SignalResult.failed('boom'),
+        AntiFraudSignal.adb: const SignalResult.failed('boom'),
       };
       await tester.pumpWidget(
         app(
-          const AntiVirtualGuard(
+          const AntiFraudGuard(
             failClosed: true,
             child: Text('app', key: appKey),
           ),
@@ -214,11 +210,11 @@ void main() {
     testWidgets('an installed tool alone does not block by default', (
       tester,
     ) async {
-      platform.results = {AntiVirtualSignal.mockLocation: installedOnly};
-      AntiVirtualReport? reported;
+      platform.results = {AntiFraudSignal.mockLocation: installedOnly};
+      AntiFraudReport? reported;
       await tester.pumpWidget(
         app(
-          AntiVirtualGuard(
+          AntiFraudGuard(
             onReport: (r) => reported = r,
             child: const Text('app', key: appKey),
           ),
@@ -226,16 +222,16 @@ void main() {
       );
       await tester.pump();
       expect(find.byKey(appKey), findsOneWidget);
-      expect(reported!.detected, contains(AntiVirtualSignal.mockLocation));
+      expect(reported!.detected, contains(AntiFraudSignal.mockLocation));
     });
 
     testWidgets('blockOnInstalledApps blocks on an installed tool', (
       tester,
     ) async {
-      platform.results = {AntiVirtualSignal.mockLocation: installedOnly};
+      platform.results = {AntiFraudSignal.mockLocation: installedOnly};
       await tester.pumpWidget(
         app(
-          const AntiVirtualGuard(
+          const AntiFraudGuard(
             blockOnInstalledApps: true,
             child: Text('app', key: appKey),
           ),
@@ -249,14 +245,14 @@ void main() {
       tester,
     ) async {
       platform.results = {
-        AntiVirtualSignal.mockLocation: const SignalResult(
+        AntiFraudSignal.mockLocation: const SignalResult(
           detected: true,
           details: ['mock location from provider gps', 'mock app x'],
           installedApps: ['mock app x'],
         ),
       };
       await tester.pumpWidget(
-        app(const AntiVirtualGuard(child: Text('app', key: appKey))),
+        app(const AntiFraudGuard(child: Text('app', key: appKey))),
       );
       await tester.pump();
       expect(find.byKey(appKey, skipOffstage: false), findsNothing);
@@ -265,12 +261,12 @@ void main() {
     testWidgets('a guard leaving does not undo protectScreen()', (
       tester,
     ) async {
-      await FlutterAntiVirtuals.instance.protectScreen(
+      await AntiFraud.instance.protectScreen(
         const ScreenProtectionOptions(hideOverlayWindows: false),
       );
       await tester.pumpWidget(
         app(
-          const AntiVirtualGuard(
+          const AntiFraudGuard(
             protectScreen: ScreenProtectionOptions(secureWindow: false),
             child: Text('app', key: appKey),
           ),
@@ -284,7 +280,7 @@ void main() {
         platform.protections.last,
         const ScreenProtectionOptions(hideOverlayWindows: false),
       );
-      await FlutterAntiVirtuals.instance.unprotectScreen();
+      await AntiFraud.instance.unprotectScreen();
       expect(platform.protections.last, isNull);
     });
   });

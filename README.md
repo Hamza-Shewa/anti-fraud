@@ -1,4 +1,4 @@
-# flutter_anti_virtuals
+# anti_fraud
 
 Detects VPNs, proxies, mock locations, virtual cameras, emulators, rooted or jailbroken devices, hooking tools and other tampered environments in Flutter apps, and covers your app when something else could read it. Every finding comes with its evidence, and a signed report lets your server make the final decision.
 
@@ -11,12 +11,12 @@ Detects VPNs, proxies, mock locations, virtual cameras, emulators, rooted or jai
 ## Setup
 
 ```sh
-flutter pub add flutter_anti_virtuals
+flutter pub add anti_fraud
 ```
 
 ```dart
 MaterialApp(
-  builder: (context, child) => AntiVirtualGuard(
+  builder: (context, child) => AntiFraudGuard(
     detectOverlays: true,
     coverInRecents: true,
     child: child!,
@@ -29,7 +29,7 @@ That's it. The app is shown once the first scan is clean, and covered again when
 
 ## Features
 
-Each one is a flag of `AntiVirtualGuard`. None of them asks the user for a permission.
+Each one is a flag of `AntiFraudGuard`. None of them asks the user for a permission.
 
 | Feature | Flag | What it does | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
 |---|---|---|---|
@@ -46,15 +46,15 @@ All but `blockOn` and `onReport` are off until you turn them on. [Every option](
 
 | You want | Use |
 |---|---|
-| One answer, right before a payment | `FlutterAntiVirtuals.instance.scan()` or `check(signal)` |
-| The guard's logic without its widget | `AntiVirtualMonitor` |
+| One answer, right before a payment | `AntiFraud.instance.scan()` or `check(signal)` |
+| The guard's logic without its widget | `AntiFraudMonitor` |
 | Only the overlay prompt, or only the cover, around any widget | `OverlayGuard`, `PrivacyCover` |
 | Screen protection for one page | `protectScreen()` and `unprotectScreen()` |
 | Proof for your server | `verify(nonce: …)`: signed on the device, with key attestation, Play Integrity or App Attest |
 
 ```dart
-final report = await FlutterAntiVirtuals.instance.scan();
-if (report.hasAny({AntiVirtualSignal.vpn, AntiVirtualSignal.mockLocation})) {
+final report = await AntiFraud.instance.scan();
+if (report.hasAny({AntiFraudSignal.vpn, AntiFraudSignal.mockLocation})) {
   print(report.toJson()); // block, warn, or send it to your server
 }
 ```
@@ -62,7 +62,7 @@ if (report.hasAny({AntiVirtualSignal.vpn, AntiVirtualSignal.mockLocation})) {
 ## Good to know
 
 - **Checks on the device can be defeated.** For anything that matters use `verify()` and decide on your server.
-- **Emulators and rooted phones do not block by default.** Add `AntiVirtualSignal.emulator` and `rooted` to `blockOn` if your app must refuse them.
+- **Emulators and rooted phones do not block by default.** Add `AntiFraudSignal.emulator` and `rooted` to `blockOn` if your app must refuse them.
 - **An overlay is noticed at the next touch**, not when it appears, and Android does not tell your app which app it belongs to.
 - **Android 7.0 and 7.1** show an empty card in the recent apps list instead of your cover, and block screenshots while `coverInRecents` is on.
 - **The covers are tested on Android 7.0 to 17**, on emulators. On iOS they have not been tried on a device yet.

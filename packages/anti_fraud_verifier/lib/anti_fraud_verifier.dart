@@ -1,4 +1,4 @@
-/// Server-side verification of reports signed by flutter_anti_virtuals.
+/// Server-side verification of reports signed by anti_fraud.
 library;
 
 export 'src/application/app_attest_verifier.dart'

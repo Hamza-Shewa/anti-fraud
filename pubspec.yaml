@@ -1,4 +1,4 @@
-name: flutter_anti_virtuals
+name: anti_fraud
 description: "Detects VPNs, proxies, mock location, virtual cameras, root, hooks and emulators on Android and iOS, with basic checks on desktop and the web."
 version: 0.5.0
 repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals
@@ -42,20 +42,20 @@ flutter:
   plugin:
     platforms:
       android:
-        package: dev.shewa.flutter_anti_virtuals
-        pluginClass: FlutterAntiVirtualsPlugin
+        package: dev.shewa.anti_fraud
+        pluginClass: AntiFraudPlugin
       ios:
-        pluginClass: FlutterAntiVirtualsPlugin
+        pluginClass: AntiFraudPlugin
       # Checks written in Dart on these platforms (see the README).
       macos:
-        dartPluginClass: FlutterAntiVirtualsDesktop
+        dartPluginClass: AntiFraudDesktop
         dartFileName: src/platform/desktop/desktop_platform.dart
       windows:
-        dartPluginClass: FlutterAntiVirtualsDesktop
+        dartPluginClass: AntiFraudDesktop
         dartFileName: src/platform/desktop/desktop_platform.dart
       linux:
-        dartPluginClass: FlutterAntiVirtualsDesktop
+        dartPluginClass: AntiFraudDesktop
         dartFileName: src/platform/desktop/desktop_platform.dart
       web:
-        pluginClass: FlutterAntiVirtualsWeb
+        pluginClass: AntiFraudWeb
         fileName: src/platform/web_plugin.dart

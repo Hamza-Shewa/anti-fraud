@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../../flutter_anti_virtuals_platform_interface.dart';
+import '../../anti_fraud_platform_interface.dart';
 
 /// Why a [PrivacyCover] is shown.
 enum PrivacyCoverReason {
@@ -22,7 +22,7 @@ enum PrivacyCoverReason {
   systemPanel,
 }
 
-/// The cover as pixels, see [FlutterAntiVirtualsPlatform.setRecentsCover].
+/// The cover as pixels, see [AntiFraudPlatform.setRecentsCover].
 class PrivacyCoverPicture {
   const PrivacyCoverPicture({
     required this.pixels,
@@ -60,7 +60,7 @@ typedef PrivacyCoverBuilder =
 /// does not block screenshots; [ScreenProtectionOptions.secureWindow] does, and
 /// then Android shows an empty card in the list instead of this cover.
 ///
-/// [AntiVirtualGuard.coverInRecents] adds the same cover to the guard.
+/// [AntiFraudGuard.coverInRecents] adds the same cover to the guard.
 class PrivacyCover extends StatefulWidget {
   const PrivacyCover({
     super.key,
@@ -154,7 +154,7 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       return;
     }
     if (widget.builder == null) unawaited(_loadIcon());
-    _subscription ??= FlutterAntiVirtualsPlatform.instance.coverRequests.listen(
+    _subscription ??= AntiFraudPlatform.instance.coverRequests.listen(
       (reason) => _setReason(_wants(reason) ? reason : null),
       onError: _reportError,
     );
@@ -183,7 +183,7 @@ class _PrivacyCoverState extends State<PrivacyCover> {
     if (_iconRequested) return;
     _iconRequested = true;
     try {
-      final png = await FlutterAntiVirtualsPlatform.instance.appIcon();
+      final png = await AntiFraudPlatform.instance.appIcon();
       if (png == null || !mounted) return;
       final image = MemoryImage(png);
       var failed = false;
@@ -203,7 +203,7 @@ class _PrivacyCoverState extends State<PrivacyCover> {
     _registered = false;
     _place = null;
     unawaited(
-      FlutterAntiVirtualsPlatform.instance
+      AntiFraudPlatform.instance
           .removeRecentsCover(_id)
           .then<void>((_) {}, onError: _reportError),
     );
@@ -211,7 +211,7 @@ class _PrivacyCoverState extends State<PrivacyCover> {
 
   Future<void> _send({PrivacyCoverPicture? picture, Rect? place}) async {
     try {
-      await FlutterAntiVirtualsPlatform.instance.setRecentsCover(
+      await AntiFraudPlatform.instance.setRecentsCover(
         _id,
         picture: picture,
         place: place,
@@ -322,7 +322,7 @@ class _PrivacyCoverState extends State<PrivacyCover> {
       FlutterErrorDetails(
         exception: error,
         stack: stackTrace,
-        library: 'flutter_anti_virtuals',
+        library: 'anti_fraud',
         context: ErrorDescription('while watching for the recent apps list'),
       ),
     );

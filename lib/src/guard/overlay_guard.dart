@@ -5,7 +5,7 @@ import 'dart:typed_data';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../../flutter_anti_virtuals_platform_interface.dart';
+import '../../anti_fraud_platform_interface.dart';
 import 'messages.dart';
 
 /// Builds the dialog or screen shown while another app's window covers yours.
@@ -53,11 +53,11 @@ class OverlayPrompt {
 ///
 /// Android only, and without any permission: elsewhere it just shows [child].
 /// Detection depends on the user touching the app, see
-/// [FlutterAntiVirtuals.overlayChanges]. It informs the user; to keep touches
+/// [AntiFraud.overlayChanges]. It informs the user; to keep touches
 /// that went through an overlay out of the app, use
 /// [ScreenProtectionOptions.filterObscuredTouches].
 ///
-/// [AntiVirtualGuard.detectOverlays] adds the same prompt to the guard.
+/// [AntiFraudGuard.detectOverlays] adds the same prompt to the guard.
 class OverlayGuard extends StatefulWidget {
   const OverlayGuard({
     super.key,
@@ -86,7 +86,7 @@ class OverlayGuard extends StatefulWidget {
   final bool showSettings;
 
   /// Text of the built-in screen. Defaults to [locale]'s.
-  final AntiVirtualMessages? messages;
+  final AntiFraudMessages? messages;
 
   /// Language of the built-in screen. Defaults to the device language.
   final Locale? locale;
@@ -115,8 +115,7 @@ class _OverlayGuardState extends State<OverlayGuard>
   bool _wasInBackground = false;
 
   late final OverlayPrompt _prompt = OverlayPrompt(
-    openSettings: () =>
-        FlutterAntiVirtualsPlatform.instance.openOverlaySettings(),
+    openSettings: () => AntiFraudPlatform.instance.openOverlaySettings(),
     retry: () => _setCovered(false),
   );
 
@@ -167,7 +166,7 @@ class _OverlayGuardState extends State<OverlayGuard>
   }
 
   void _watch() {
-    _subscription = FlutterAntiVirtualsPlatform.instance.overlayChanges.listen(
+    _subscription = AntiFraudPlatform.instance.overlayChanges.listen(
       _setCovered,
       onError: _reportError,
     );
@@ -203,7 +202,7 @@ class _OverlayGuardState extends State<OverlayGuard>
     _prompts += hold ? 1 : -1;
     if (_prompts != (hold ? 1 : 0)) return;
     unawaited(
-      FlutterAntiVirtualsPlatform.instance
+      AntiFraudPlatform.instance
           .holdBackButton(hold)
           .then<void>((_) {}, onError: _reportError),
     );
@@ -216,17 +215,17 @@ class _OverlayGuardState extends State<OverlayGuard>
       FlutterErrorDetails(
         exception: error,
         stack: stackTrace,
-        library: 'flutter_anti_virtuals',
+        library: 'anti_fraud',
         context: ErrorDescription('while watching for overlays'),
       ),
     );
   }
 
-  AntiVirtualMessages _resolveMessages() =>
+  AntiFraudMessages _resolveMessages() =>
       widget.messages ??
       (widget.locale != null
-          ? AntiVirtualMessages.forLocale(widget.locale)
-          : AntiVirtualMessages.forDevice(
+          ? AntiFraudMessages.forLocale(widget.locale)
+          : AntiFraudMessages.forDevice(
               WidgetsBinding.instance.platformDispatcher,
             ));
 
@@ -270,7 +269,7 @@ class _DefaultOverlayScreen extends StatelessWidget {
   });
 
   final OverlayPrompt prompt;
-  final AntiVirtualMessages messages;
+  final AntiFraudMessages messages;
   final bool showSettings;
 
   // The colors of the guard's blocking screen.
@@ -358,8 +357,7 @@ class _AppIcon extends StatefulWidget {
 class _AppIconState extends State<_AppIcon> {
   static const double _size = 72;
 
-  late final Future<Uint8List?> _icon = FlutterAntiVirtualsPlatform.instance
-      .appIcon();
+  late final Future<Uint8List?> _icon = AntiFraudPlatform.instance.appIcon();
 
   static const Widget _fallback = Icon(
     Icons.layers_outlined,

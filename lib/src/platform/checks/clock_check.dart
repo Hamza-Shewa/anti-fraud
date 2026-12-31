@@ -11,7 +11,7 @@ final class ClockCheck implements SignalCheck {
   final DateTime Function() _now;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.clockTampering;
+  AntiFraudSignal get signal => AntiFraudSignal.clockTampering;
 
   @override
   Future<SignalResult> run(ScanOptions options) async {

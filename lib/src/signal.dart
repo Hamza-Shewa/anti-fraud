@@ -1,5 +1,5 @@
 /// Every integrity signal the plugin can report.
-enum AntiVirtualSignal {
+enum AntiFraudSignal {
   // Virtualization, spoofing and tampering of the device or the app process.
   vpn,
   proxy,
@@ -32,7 +32,7 @@ enum AntiVirtualSignal {
   /// Wire name used on the platform channel.
   String get key => name;
 
-  static AntiVirtualSignal? fromKey(String key) {
+  static AntiFraudSignal? fromKey(String key) {
     for (final signal in values) {
       if (signal.key == key) return signal;
     }

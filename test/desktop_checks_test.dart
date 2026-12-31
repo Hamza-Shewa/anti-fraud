@@ -1,11 +1,11 @@
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
-import 'package:flutter_anti_virtuals/src/platform/checks/clock_check.dart';
-import 'package:flutter_anti_virtuals/src/platform/checks/signal_check.dart';
-import 'package:flutter_anti_virtuals/src/platform/desktop/desktop_checks.dart';
-import 'package:flutter_anti_virtuals/src/platform/desktop/desktop_environment.dart';
-import 'package:flutter_anti_virtuals/src/platform/desktop/desktop_platform.dart';
-import 'package:flutter_anti_virtuals/src/platform/desktop/desktop_rules.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
+import 'package:anti_fraud/src/platform/checks/clock_check.dart';
+import 'package:anti_fraud/src/platform/checks/signal_check.dart';
+import 'package:anti_fraud/src/platform/desktop/desktop_checks.dart';
+import 'package:anti_fraud/src/platform/desktop/desktop_environment.dart';
+import 'package:anti_fraud/src/platform/desktop/desktop_platform.dart';
+import 'package:anti_fraud/src/platform/desktop/desktop_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A desktop whose tools print what a test hands it.
@@ -52,7 +52,7 @@ class _FakeDesktop implements DesktopEnvironment {
 
 class _ThrowingCheck implements SignalCheck {
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.vpn;
+  AntiFraudSignal get signal => AntiFraudSignal.vpn;
 
   @override
   Future<SignalResult> run(ScanOptions options) => throw StateError('boom');
@@ -65,14 +65,14 @@ void main() {
       () async {
         final report = await CheckRunner([ClockCheck()]).scan(ScanOptions());
         expect(report.results.keys.toSet(), ScanOptions().enabledSignals);
-        expect(report[AntiVirtualSignal.mockLocation]!.supported, isFalse);
+        expect(report[AntiFraudSignal.mockLocation]!.supported, isFalse);
         expect(report.isClean, isTrue);
       },
     );
 
     test('a check that throws is failed, not clean', () async {
       final report = await CheckRunner([_ThrowingCheck()]).scan(ScanOptions());
-      expect(report.isFailed(AntiVirtualSignal.vpn), isTrue);
+      expect(report.isFailed(AntiFraudSignal.vpn), isTrue);
       expect(report.isClean, isFalse);
     });
   });
@@ -284,48 +284,45 @@ HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings
         files: {'/sys/class/dmi/id/sys_vendor': 'QEMU\n'},
       );
       final check = DesktopVirtualMachineCheck(linux);
-      expect(check.signal, AntiVirtualSignal.emulator);
+      expect(check.signal, AntiFraudSignal.emulator);
       expect((await check.run(ScanOptions())).details, [
         'virtual machine (QEMU)',
       ]);
     });
   });
 
-  group('FlutterAntiVirtualsDesktop', () {
-    late FlutterAntiVirtualsPlatform original;
-    setUp(() => original = FlutterAntiVirtualsPlatform.instance);
-    tearDown(() => FlutterAntiVirtualsPlatform.instance = original);
+  group('AntiFraudDesktop', () {
+    late AntiFraudPlatform original;
+    setUp(() => original = AntiFraudPlatform.instance);
+    tearDown(() => AntiFraudPlatform.instance = original);
 
     test('registerWith installs it', () {
-      FlutterAntiVirtualsDesktop.registerWith();
-      expect(
-        FlutterAntiVirtualsPlatform.instance,
-        isA<FlutterAntiVirtualsDesktop>(),
-      );
+      AntiFraudDesktop.registerWith();
+      expect(AntiFraudPlatform.instance, isA<AntiFraudDesktop>());
     });
 
     test('scans with its checks and leaves the rest unsupported', () async {
-      FlutterAntiVirtualsPlatform.instance = FlutterAntiVirtualsDesktop(
+      AntiFraudPlatform.instance = AntiFraudDesktop(
         system: _FakeDesktop(
           DesktopOs.linux,
           adapters: const [NetworkAdapter('wg0')],
           files: {'/proc/self/status': 'TracerPid:\t0\n'},
         ),
       );
-      final report = await FlutterAntiVirtuals.instance.scan();
-      expect(report.detected, {AntiVirtualSignal.vpn});
-      expect(report[AntiVirtualSignal.debugger]!.supported, isTrue);
-      expect(report[AntiVirtualSignal.rooted]!.supported, isFalse);
+      final report = await AntiFraud.instance.scan();
+      expect(report.detected, {AntiFraudSignal.vpn});
+      expect(report[AntiFraudSignal.debugger]!.supported, isTrue);
+      expect(report[AntiFraudSignal.rooted]!.supported, isFalse);
       expect(report.failed, isEmpty);
     });
 
     test('the real system answers without failures', () async {
-      final report = await FlutterAntiVirtualsDesktop().scan(ScanOptions());
+      final report = await AntiFraudDesktop().scan(ScanOptions());
       expect(report.failed, isEmpty);
       for (final signal in [
-        AntiVirtualSignal.vpn,
-        AntiVirtualSignal.proxy,
-        AntiVirtualSignal.emulator,
+        AntiFraudSignal.vpn,
+        AntiFraudSignal.proxy,
+        AntiFraudSignal.emulator,
       ]) {
         expect(report[signal]!.supported, isTrue, reason: signal.name);
       }

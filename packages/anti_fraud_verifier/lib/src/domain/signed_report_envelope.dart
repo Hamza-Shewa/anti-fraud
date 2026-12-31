@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// The JSON an app sends: `SignedReport.toJson()` from flutter_anti_virtuals.
+/// The JSON an app sends: `SignedReport.toJson()` from anti_fraud.
 final class SignedReportEnvelope {
   const SignedReportEnvelope({
     required this.payload,
