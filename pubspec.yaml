@@ -1,6 +1,6 @@
 name: flutter_anti_virtuals
 description: "Detects VPNs, proxies, mock location, virtual cameras, root, hooks and emulators on Android and iOS, with basic checks on desktop and the web."
-version: 0.4.0
+version: 0.5.0
 repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals
 issue_tracker: https://github.com/Hamza-Shewa/flutter-anti-virtuals/issues
 topics:
@@ -9,6 +9,18 @@ topics:
   - vpn
   - root-detection
   - anti-fraud
+
+screenshots:
+  - description: 'The built-in blocking screen after a network proxy was found.'
+    path: doc/images/blocked.png
+  - description: 'The prompt shown while another app covers yours (Android).'
+    path: doc/images/overlay-prompt.png
+  - description: 'The app covered in the recent apps list.'
+    path: doc/images/recents-cover.png
+  - description: 'A custom cover while the notification panel is open.'
+    path: doc/images/panel-cover.png
+  - description: 'A scan report with the evidence for each signal.'
+    path: doc/images/scan-report.png
 
 environment:
   sdk: ^3.10.0

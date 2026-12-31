@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 * Android: tell the user when another app's window covers yours.
   `AntiVirtualGuard(detectOverlays: true)` shows a prompt until that window is
@@ -24,6 +24,8 @@
   report the service's own windows as overlays, so its users could not tap
   anything. The cost is that nobody with such a service gets this protection
   there; Android 8.1 and later are not affected.
+* The README is shorter and has pictures. The full documentation moved to
+  `doc/details.md`.
 
 ## 0.4.0
 
