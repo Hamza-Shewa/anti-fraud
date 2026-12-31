@@ -520,6 +520,11 @@ None of this needs a permission.
   and not while it leaves, because the unused half can look the same.
 - On Android 10 the app cannot tell that a swipe to the list was cancelled. The
   cover goes with the first touch, or after five seconds.
+- Android does not wait for an app before it takes the picture for the list. So
+  the cover is made ahead and shown at the first sign of leaving. If the content
+  must never be seen, add `protectScreen` for a guarantee.
+- Up to Android 10, the cover can show for a moment when the app enters
+  picture-in-picture, or when the other half of a split screen is touched.
 - The cover does not block screenshots. `protectScreen` does, and then Android
   shows an empty card in the list instead of the cover. On iOS its blur lies
   above the cover.
