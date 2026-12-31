@@ -20,7 +20,13 @@ internal data class EmulatorEvidence(
     val installedPackages: Set<String> = emptySet(),
     /** Names of the device's sensors, or null when they could not be read. */
     val sensorNames: List<String>? = null,
-    val networkOperatorName: String? = null
+    val networkOperatorName: String? = null,
+    /** Environment variables, see [EmulatorRules.ENVIRONMENT]. */
+    val environment: Map<String, String> = emptyMap(),
+    /** The user id that the system reports to the app. */
+    val uid: Int? = null,
+    /** `/proc/self/task/<tid>/status` of the main thread, or null when it could not be read. */
+    val threadStatus: String? = null
 )
 
 /**
@@ -60,6 +66,9 @@ internal object EmulatorRules {
         VIRTUAL_MASTER_PROPERTY
     )
 
+    /** Environment variables that Virtual Master sets for every app inside it. */
+    val ENVIRONMENT = listOf("VMPKG", "VMID")
+
     /** Files only present on emulators, with the product they belong to. */
     val FILES = mapOf(
         "/dev/qemu_pipe" to "qemu",
@@ -94,8 +103,11 @@ internal object EmulatorRules {
         "/ueventd.ranchu.rc" to "qemu",
         "/fstab.goldfish" to "qemu",
         "/init.goldfish.rc" to "qemu",
-        "/ueventd.goldfish.rc" to "qemu"
+        "/ueventd.goldfish.rc" to "qemu",
+        "/dev/vmproc" to "Virtual Master"
     )
+
+    private val uidLine = Regex("""^Uid:\s+(\d+)""", RegexOption.MULTILINE)
 
     /** Emulator hardware names (`Build.HARDWARE`, `ro.hardware`). */
     private val emulatorHardware = listOf("goldfish", "ranchu", "vbox86", "ttvm_x86", "nox", "andy")
@@ -145,6 +157,16 @@ internal object EmulatorRules {
         e.installedPackages.sorted().forEach { strong += "emulator app $it" }
         val goldfishSensors = e.sensorNames.orEmpty().count { it.norm().contains("goldfish") }
         if (goldfishSensors > 0) strong += "$goldfishSensors emulated Goldfish sensors"
+        val virtualMachineApp = e.environment["VMPKG"]
+        if (!virtualMachineApp.isNullOrBlank() && !e.environment["VMID"].isNullOrBlank()) {
+            strong += "runs inside the virtual machine app $virtualMachineApp"
+        }
+        // An Android system inside an app gives its apps user ids of its own, but for the kernel
+        // they all run as that app. Everywhere else the two are the same.
+        val kernelUid = e.threadStatus?.let { uidLine.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+        if (e.uid != null && kernelUid != null && e.uid != kernelUid) {
+            strong += "user id ${e.uid} is $kernelUid outside a virtual machine app"
+        }
 
         // ---- weak ----
         if (fingerprint.startsWith("generic") || fingerprint.startsWith("unknown")) {
@@ -164,7 +186,7 @@ internal object EmulatorRules {
         if (e.board.norm() == "goldfish" || e.board.norm().startsWith("goldfish_")) weak += "goldfish board"
         // Some custom ROMs set this one to toggle the navigation bar.
         if (!props["qemu.hw.mainkeys"].isNullOrEmpty()) weak += "qemu.hw.mainkeys set"
-        // Weak, because both come from the files of Virtual Master and not yet from an app inside it.
+        // Weak, because a name alone proves little. Its strong signs are above.
         if (!props[VIRTUAL_MASTER_PROPERTY].isNullOrEmpty()) weak += "Virtual Master property $VIRTUAL_MASTER_PROPERTY"
         // Its default identity: a Pixel 4 is "flame", "marlin" is the Pixel XL.
         if (model == "pixel 4" && device == "marlin") weak += "model ${e.model} on device ${e.device}"

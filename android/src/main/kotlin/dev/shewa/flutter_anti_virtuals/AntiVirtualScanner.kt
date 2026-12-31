@@ -341,7 +341,14 @@ internal class AntiVirtualScanner(private val context: Context) {
             existingFiles = EmulatorRules.FILES.keys.filter { exists(it) }.toSet(),
             installedPackages = installed(KnownPackages.emulator).toSet(),
             sensorNames = sensors,
-            networkOperatorName = operator
+            networkOperatorName = operator,
+            environment = EmulatorRules.ENVIRONMENT
+                .mapNotNull { name -> System.getenv(name)?.let { name to it } }.toMap(),
+            uid = Process.myUid(),
+            // Virtual Master rewrites /proc/self/status, but not the entries of the threads.
+            threadStatus = try {
+                File("/proc/self/task/${Process.myPid()}/status").readText()
+            } catch (_: Throwable) { null }
         )
         return Detection.of(EmulatorRules.details(evidence))
     }

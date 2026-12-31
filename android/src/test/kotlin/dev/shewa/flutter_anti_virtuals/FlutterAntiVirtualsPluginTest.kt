@@ -276,6 +276,54 @@ internal class EmulatorRulesTest {
         )
     }
 
+    // What an app inside Virtual Master 3.2.91 saw on a Pixel 6a, and what the same app saw on the phone itself.
+    private val guestStatus = "Name:\tutter_anti_virtuals\nUid:\t10259\t10259\t10259\t10259\nGid:\t10259\t10259\t10259\t10259\n"
+    private val phoneStatus = "Name:\tutter_anti_virtuals\nUid:\t10253\t10253\t10253\t10253\nGid:\t10253\t10253\t10253\t10253\n"
+
+    @Test
+    fun eachStrongSignOfAVirtualMachineAppIsEnough() {
+        assertEquals(
+            listOf("runs inside the virtual machine app com.clone.android.dual.space"),
+            EmulatorRules.details(
+                pixel.copy(environment = mapOf("VMPKG" to "com.clone.android.dual.space", "VMID" to "0"))
+            )
+        )
+        assertEquals(
+            listOf("Virtual Master file /dev/vmproc"),
+            EmulatorRules.details(pixel.copy(existingFiles = setOf("/dev/vmproc")))
+        )
+        assertEquals(
+            listOf("user id 10085 is 10259 outside a virtual machine app"),
+            EmulatorRules.details(pixel.copy(uid = 10085, threadStatus = guestStatus))
+        )
+    }
+
+    @Test
+    fun theFileOfVirtualMasterIsLookedFor() {
+        assertTrue("/dev/vmproc" in EmulatorRules.FILES)
+        assertEquals(setOf("VMPKG", "VMID"), EmulatorRules.ENVIRONMENT.toSet())
+    }
+
+    @Test
+    fun aMatchingOrUnreadableUserIdIsClean() {
+        assertTrue(EmulatorRules.details(pixel.copy(uid = 10253, threadStatus = phoneStatus)).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(uid = 10253, threadStatus = null)).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(uid = 10253, threadStatus = "")).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(uid = 10253, threadStatus = "Uid:\tx")).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(uid = null, threadStatus = phoneStatus)).isEmpty())
+        // The group id differs on some systems and says nothing.
+        assertTrue(
+            EmulatorRules.details(pixel.copy(uid = 10253, threadStatus = "Gid:\t1\t1\t1\t1\n$phoneStatus")).isEmpty()
+        )
+    }
+
+    @Test
+    fun oneCommonlyNamedVariableIsNotEnough() {
+        assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMID" to "0"))).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMPKG" to "com.example.app"))).isEmpty())
+        assertTrue(EmulatorRules.details(pixel.copy(environment = mapOf("VMPKG" to "", "VMID" to "0"))).isEmpty())
+    }
+
     @Test
     fun aRealPixelDoesNotCountAsMismatched() {
         // Next to one other weak sign, a second one would be reported.

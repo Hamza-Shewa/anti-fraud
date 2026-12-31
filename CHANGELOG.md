@@ -2,10 +2,10 @@
 
 * Android: recognise Virtual Master, an app that runs a whole Android system.
   `clonedApp` reports it when it is installed on the phone. Inside it,
-  `emulator` looks for a property that it sets and for its default identity, a
-  Pixel 4 that claims to be a Pixel XL. Each counts as weak evidence, so one
-  alone is not reported. They come from the files of version 3.2.91 and are not
-  confirmed on a running one yet.
+  `emulator` reports its environment variables, its files, and a user id that
+  the kernel does not confirm; each is enough alone. A property that it sets
+  and its default identity, a Pixel 4 that claims to be a Pixel XL, count as
+  weak evidence. Confirmed inside version 3.2.91 on a Pixel 6a.
 
 ## 0.5.0
 
