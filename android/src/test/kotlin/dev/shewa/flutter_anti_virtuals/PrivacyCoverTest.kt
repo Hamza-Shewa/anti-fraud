@@ -90,6 +90,7 @@ internal class LeaveWatcherTest {
     private val activity = screen()
     private val seen = mutableListOf<CoverReason?>()
     private val pending = mutableListOf<() -> Unit>()
+    private val delays = mutableListOf<Long>()
 
     private fun screen(): Activity {
         val screen = mock(Activity::class.java)
@@ -103,7 +104,7 @@ internal class LeaveWatcherTest {
         return screen
     }
 
-    private fun watcher(sdk: Int = 36) = LeaveWatcher({ _, action -> pending += action }, sdk).apply {
+    private fun watcher(sdk: Int = 36) = LeaveWatcher({ delay, action -> delays += delay; pending += action }, sdk).apply {
         attach(activity)
         listen { seen += it }
     }
@@ -156,6 +157,22 @@ internal class LeaveWatcherTest {
         watcher.onSystemKey("recentapps")
         pending.single()()
         assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+    }
+
+    @Test
+    fun android10KeepsTheFocusDuringTheSwipeSoItWaitsLonger() {
+        for (sdk in listOf(28, 29, 30)) watcher(sdk).onSystemKey("recentapps")
+        assertEquals(listOf(1_000L, 5_000L, 1_000L), delays)
+    }
+
+    @Test
+    fun aTouchOnTheAppUncoversIt() {
+        val watcher = watcher(sdk = 29)
+        watcher.onTouched()
+        assertEquals(emptyList(), seen)
+        watcher.onSystemKey("recentapps")
+        watcher.onTouched()
+        assertEquals(listOf(CoverReason.RECENTS, null), seen)
     }
 
     @Test

@@ -26,7 +26,7 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
     internal val overlays = OverlayWatcher()
     private lateinit var leavingChannel: EventChannel
     internal val leaving = LeaveWatcher(later = { delay, action -> mainHandler.postDelayed(action, delay) })
-    private val cover = InstantCover()
+    private val cover = InstantCover { leaving.onTouched() }
     private val protector = ScreenProtector()
     private var activity: Activity? = null
     private lateinit var context: Context

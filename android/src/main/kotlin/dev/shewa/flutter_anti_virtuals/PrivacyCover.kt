@@ -14,6 +14,7 @@ import android.graphics.PorterDuff
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -65,7 +66,7 @@ internal class CoverPicture(
  * has handled its pause. So the cover has a surface of its own above Flutter's, empty until it is
  * needed, and is posted to it before the pause returns.
  */
-internal class InstantCover {
+internal class InstantCover(private val onTouched: () -> Unit) {
     private var activity: Activity? = null
     private var picture: CoverPicture? = null
     private var bitmap: Bitmap? = null
@@ -135,6 +136,12 @@ internal class InstantCover {
             // The system scales it, so the bitmap is copied as it is.
             it.holder.setFixedSize(cover.width, cover.height)
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            // It lies above the app, so it is asked first. False hands the touch on to the app.
+            @Suppress("ClickableViewAccessibility")
+            it.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) onTouched()
+                false
+            }
             content.addView(it, place)
         }
     }
@@ -238,9 +245,14 @@ internal class LeaveWatcher(
         if (!resumed || current.isInPictureInPictureMode) return
         report(CoverReason.RECENTS)
         // Nothing follows when the key had no effect, so make sure that the app is not left covered.
-        later(SETTLE_MS) {
+        later(if (sdk == Build.VERSION_CODES.Q) SETTLE_HELD_MS else SETTLE_MS) {
             if (watched === current && resumed && current.hasWindowFocus()) report(null)
         }
+    }
+
+    /** A touch only arrives when the app is in front and in use. */
+    internal fun onTouched() {
+        if (watched != null) report(null)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -285,5 +297,9 @@ internal class LeaveWatcher(
 
     private companion object {
         const val SETTLE_MS = 1_000L
+
+        // On Android 10 the app keeps the focus while the finger drags it to the list, so a swipe
+        // that is still going on looks like one without effect.
+        const val SETTLE_HELD_MS = 5_000L
     }
 }
