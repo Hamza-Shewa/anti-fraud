@@ -59,6 +59,9 @@ internal class CoverPicture(pixels: ByteArray, val width: Int, val height: Int) 
     }
 
     companion object {
+        /** One black pixel, for as long as Flutter has not painted the cover. */
+        fun plain() = CoverPicture(byteArrayOf(0, 0, 0, -1), 1, 1)
+
         fun from(map: Map<String, Any?>): CoverPicture? {
             val pixels = map["pixels"] as? ByteArray ?: return null
             val width = (map["width"] as? Number)?.toInt() ?: return null
@@ -71,7 +74,8 @@ internal class CoverPicture(pixels: ByteArray, val width: Int, val height: Int) 
 
 /** One cover on the screen: empty until [draw] is called with true. */
 internal interface CoverSurface {
-    fun update(picture: CoverPicture, place: CoverPlace)
+    /** Without a [place] it covers everything. */
+    fun update(picture: CoverPicture, place: CoverPlace?)
     fun draw(visible: Boolean)
     fun remove()
 }
@@ -92,7 +96,8 @@ internal class InstantCover(
     private val whenReady: (Activity, () -> Unit) -> Unit
 ) {
     private class Entry {
-        var picture: CoverPicture? = null
+        // The user can leave before the first picture is there, and then everything is hidden.
+        var picture = CoverPicture.plain()
         var place: CoverPlace? = null
         var surface: CoverSurface? = null
     }
@@ -157,10 +162,8 @@ internal class InstantCover(
 
     private fun refresh(entry: Entry) {
         val current = activity ?: return
-        val picture = entry.picture ?: return
-        val place = entry.place ?: return
         val surface = entry.surface ?: open(current) { shown }?.also { entry.surface = it } ?: return
-        surface.update(picture, place)
+        surface.update(entry.picture, entry.place)
     }
 }
 
@@ -175,7 +178,7 @@ internal class CoverSurfaceView private constructor(
     private var picture: CoverPicture? = null
     private var place: CoverPlace? = null
 
-    override fun update(picture: CoverPicture, place: CoverPlace) {
+    override fun update(picture: CoverPicture, place: CoverPlace?) {
         val old = this.picture
         this.picture = picture
         val layout = if (place == this.place) null else layout(place)
@@ -245,7 +248,10 @@ internal class CoverSurfaceView private constructor(
         }
     }
 
-    private fun layout(place: CoverPlace): FrameLayout.LayoutParams {
+    private fun layout(place: CoverPlace?): FrameLayout.LayoutParams {
+        if (place == null) {
+            return FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
         val origin = IntArray(2).also { flutter.getLocationInWindow(it) }
         val base = IntArray(2).also { content.getLocationInWindow(it) }
         return FrameLayout.LayoutParams(place.width, place.height, Gravity.TOP or Gravity.LEFT).apply {
