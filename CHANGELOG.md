@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 * Android: tell the user when another app's window covers yours.
   `AntiVirtualGuard(detectOverlays: true)` shows a prompt until that window is
@@ -16,14 +16,16 @@
 * Hide the app in the recent apps list (task manager, app switcher) on Android
   and iOS: `AntiVirtualGuard(coverInRecents: true)`, or `PrivacyCover` around
   any widget. `coverUnderSystemPanel` also hides it while the notification or
-  settings panel is open. The built-in cover shows your app's icon (a lock on iOS);
-  `privacyCoverBuilder` replaces it and is told which case it covers. Both are
-  off by default and need no permission.
+  settings panel is open. The built-in cover shows your app's icon (a lock on
+  iOS); `privacyCoverBuilder` replaces it and is told which case it covers.
+  Both are off by default and need no permission.
 * Changed: on Android 7.0 to 8.0 `protectScreen` no longer drops touches that
   pass through an overlay while an accessibility service is on. Those versions
   report the service's own windows as overlays, so its users could not tap
   anything. The cost is that nobody with such a service gets this protection
   there; Android 8.1 and later are not affected.
+* The README is shorter and has pictures. The full documentation moved to
+  `doc/details.md`.
 
 ## 0.4.0
 
