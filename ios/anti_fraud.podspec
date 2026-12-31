@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'anti_fraud'
-  s.version          = '0.5.0'
+  s.version          = '0.6.0'
   s.summary          = "Detects VPNs, proxies, mock location, virtual cameras and tampered environments."
   s.description      = <<-DESC
 Integrity signal scanner for mobile apps.

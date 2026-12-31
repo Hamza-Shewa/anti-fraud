@@ -59,6 +59,33 @@ if (report.hasAny({AntiFraudSignal.vpn, AntiFraudSignal.mockLocation})) {
 }
 ```
 
+## Moving from flutter_anti_virtuals
+
+`anti_fraud` is the new name of `flutter_anti_virtuals`, starting with 0.6.0.
+
+1. In `pubspec.yaml`, replace `flutter_anti_virtuals` with `anti_fraud: ^0.6.0`.
+2. Change the import to `package:anti_fraud/anti_fraud.dart`. The other two libraries are now `anti_fraud_platform_interface.dart` and `anti_fraud_method_channel.dart`.
+3. Rename the classes. The old names still work, marked as deprecated, until 1.0.0.
+
+| Old name | New name |
+|---|---|
+| `FlutterAntiVirtuals` | `AntiFraud` |
+| `AntiVirtualGuard` | `AntiFraudGuard` |
+| `AntiVirtualBlockedBuilder` | `AntiFraudBlockedBuilder` |
+| `AntiVirtualMessages` | `AntiFraudMessages` |
+| `AntiVirtualMonitor` | `AntiFraudMonitor` |
+| `AntiVirtualReport` | `AntiFraudReport` |
+| `AntiVirtualSignal` | `AntiFraudSignal` |
+| `FlutterAntiVirtualsPlatform` | `AntiFraudPlatform` |
+| `MethodChannelFlutterAntiVirtuals` | `MethodChannelAntiFraud` |
+
+Everything else keeps its name, signals such as `vpn` and `clonedApp` included. Reports signed by either package verify on the same server code.
+
+What the package keeps on the device is stored under new names, so an app that switches starts fresh once, at its first scan:
+
+- **`appDataMigrated`** binds the app's data to the device again. It stays clean, so no user is blocked, but data that was copied from another device before that scan is not noticed.
+- **App Attest (iOS)** enrolls a new key, so the first `verify()` that asks for it sends an attestation instead of an assertion. Your server has to accept a new key from a known user.
+
 ## Good to know
 
 - **Checks on the device can be defeated.** For anything that matters use `verify()` and decide on your server.

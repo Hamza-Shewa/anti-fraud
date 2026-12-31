@@ -2,7 +2,7 @@ name: Publish anti_fraud_verifier to pub.dev
 
 # Publishes packages/anti_fraud_verifier when a tag such as
 # `anti_fraud_verifier-v0.1.0` is pushed. The plugin's own workflow only
-# reacts to `v<version>` tags, so the two packages release independently.
+# reacts to `anti_fraud-v<version>` tags, so the two packages release independently.
 # One-time setup on pub.dev, after the first version was uploaded by hand:
 # Admin tab of anti_fraud_verifier -> Automated publishing -> enable
 # "Publishing from GitHub Actions" for this repository with the tag pattern

@@ -19,11 +19,11 @@ its own version, changelog and tag.
 
    ```sh
    git checkout main && git pull
-   git tag v<version>
-   git push origin v<version>
+   git tag anti_fraud-v<version>
+   git push origin anti_fraud-v<version>
    ```
 
-   The "Publish to pub.dev" workflow (`.github/workflows/publish.yml`) picks up
+   The "Publish anti_fraud to pub.dev" workflow (`.github/workflows/publish.yml`) picks up
    the tag and publishes that version.
 
 A published version can't be deleted from pub.dev. It can only be retracted,
@@ -59,13 +59,20 @@ cd packages/anti_fraud_verifier
 dart pub publish                      # the verifier
 ```
 
+Do not push a tag for a version that you uploaded by hand: its workflow would
+try to publish the same version again and fail.
+
 After that, open the package's Admin tab on pub.dev, enable automated publishing
 from GitHub Actions for this repository and set the tag pattern:
 
 | Package | Tag pattern |
 | --- | --- |
-| `anti_fraud` | `v{{version}}` |
+| `anti_fraud` | `anti_fraud-v{{version}}` |
 | `anti_fraud_verifier` | `anti_fraud_verifier-v{{version}}` |
+
+Plain `v<version>` tags belong to `flutter_anti_virtuals`, the old name of the
+plugin. Its last version is on the branch `release/flutter-anti-virtuals-0.5.1`,
+which is never merged into `main`. Push one tag at a time, not `git push --tags`.
 
 Both workflows run in a GitHub environment called `pub.dev`. Add a required
 reviewer to that environment (Settings, Environments) if every release should

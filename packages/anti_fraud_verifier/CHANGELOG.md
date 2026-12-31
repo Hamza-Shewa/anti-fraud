@@ -1,3 +1,9 @@
+## 0.4.0
+
+* The package is now called `anti_fraud_verifier`, like the app plugin, which
+  is now `anti_fraud`. It was called `anti_virtuals_verifier` before it was
+  published. Reports signed by `flutter_anti_virtuals` still verify.
+
 ## 0.3.0
 
 * **Security fix: a forged Android key attestation was accepted.** The

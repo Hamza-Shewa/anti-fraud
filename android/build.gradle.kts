@@ -1,5 +1,5 @@
 group = "dev.shewa.anti_fraud"
-version = "0.5.0"
+version = "0.6.0"
 
 buildscript {
     val kotlinVersion = "2.4.0"
