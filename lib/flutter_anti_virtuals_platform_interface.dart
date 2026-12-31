@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -78,10 +79,18 @@ abstract class FlutterAntiVirtualsPlatform extends PlatformInterface {
   Stream<PrivacyCoverReason?> get coverRequests =>
       const Stream<PrivacyCoverReason?>.empty();
 
-  /// Hands over a picture of the cover, which the system side puts up by itself
-  /// when the app leaves the screen, faster than a frame can be drawn. Null
-  /// removes it. Does nothing where that is not needed.
-  Future<void> setRecentsCover(PrivacyCoverPicture? picture) async {}
+  /// Registers the cover [id], or changes its [picture] or its [place] in the
+  /// Flutter view (in physical pixels). The system side puts the picture up by
+  /// itself when the app leaves the screen, faster than a frame can be drawn.
+  /// Does nothing where that is not needed.
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) async {}
+
+  /// Removes the cover [id] and leaves the others in place.
+  Future<void> removeRecentsCover(int id) async {}
 
   /// Opens the system settings where apps lose the right to display over other
   /// apps. Returns false where there is no such screen.

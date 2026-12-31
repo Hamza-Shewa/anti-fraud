@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -32,109 +33,207 @@ internal enum class CoverReason(val wire: String) {
     PANEL("panel")
 }
 
-/**
- * The cover, painted ahead by Flutter: premultiplied RGBA pixels, and where they go in the Flutter
- * view (in pixels of the screen).
- */
-internal class CoverPicture(
-    val pixels: ByteArray,
-    val width: Int,
-    val height: Int,
-    val left: Int,
-    val top: Int,
-    val viewWidth: Int,
-    val viewHeight: Int
-) {
+/** Where a cover goes in the Flutter view, in pixels of the screen. */
+internal data class CoverPlace(val left: Int, val top: Int, val width: Int, val height: Int) {
     companion object {
-        fun from(map: Map<String, Any?>?): CoverPicture? {
-            val pixels = map?.get("pixels") as? ByteArray ?: return null
-            fun int(key: String) = (map[key] as? Number)?.toInt() ?: 0
-            val picture = CoverPicture(
-                pixels, int("width"), int("height"),
-                int("left"), int("top"), int("viewWidth"), int("viewHeight")
+        fun from(map: Map<String, Any?>): CoverPlace? {
+            fun int(key: String) = (map[key] as? Number)?.toInt()
+            val place = CoverPlace(
+                int("left") ?: return null, int("top") ?: return null,
+                int("viewWidth") ?: return null, int("viewHeight") ?: return null
             )
-            val complete = picture.width > 0 && picture.height > 0 && picture.viewWidth > 0 &&
-                picture.viewHeight > 0 && pixels.size == picture.width * picture.height * 4
-            return picture.takeIf { complete }
+            return place.takeIf { it.width > 0 && it.height > 0 }
         }
     }
 }
 
+/** The cover, painted ahead by Flutter as premultiplied RGBA pixels. */
+internal class CoverPicture(pixels: ByteArray, val width: Int, val height: Int) {
+    private var pixels: ByteArray? = pixels
+
+    val bitmap: Bitmap by lazy {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            it.copyPixelsFromBuffer(ByteBuffer.wrap(this.pixels!!))
+            this.pixels = null
+        }
+    }
+
+    companion object {
+        fun from(map: Map<String, Any?>): CoverPicture? {
+            val pixels = map["pixels"] as? ByteArray ?: return null
+            val width = (map["width"] as? Number)?.toInt() ?: return null
+            val height = (map["height"] as? Number)?.toInt() ?: return null
+            if (width <= 0 || height <= 0 || pixels.size != width * height * 4) return null
+            return CoverPicture(pixels, width, height)
+        }
+    }
+}
+
+/** One cover on the screen: empty until [draw] is called with true. */
+internal interface CoverSurface {
+    fun update(picture: CoverPicture, place: CoverPlace)
+    fun draw(visible: Boolean)
+    fun remove()
+}
+
 /**
- * Puts the cover on the screen at once. Flutter needs a few frames to draw one, and by then the
+ * Puts the covers on the screen at once. Flutter needs a few frames to draw one, and by then the
  * system has often taken its picture for the recent apps list: it moves on as soon as the activity
- * has handled its pause. So the cover has a surface of its own above Flutter's, empty until it is
+ * has handled its pause. So every cover has a surface of its own above Flutter's, empty until it is
  * needed, and is posted to it before the pause returns.
+ *
+ * Each `PrivacyCover` in the app has its own id, so that one that goes away takes only its own cover
+ * with it.
  */
-internal class InstantCover(private val onTouched: () -> Unit) {
+internal class InstantCover(
+    /** Null while the activity has no Flutter view yet. */
+    private val open: (Activity, () -> Boolean) -> CoverSurface?,
+    /** Runs something once the activity has its views. */
+    private val whenReady: (Activity, () -> Unit) -> Unit
+) {
+    private class Entry {
+        var picture: CoverPicture? = null
+        var place: CoverPlace? = null
+        var surface: CoverSurface? = null
+    }
+
+    private val entries = linkedMapOf<Int, Entry>()
     private var activity: Activity? = null
-    private var picture: CoverPicture? = null
-    private var bitmap: Bitmap? = null
-    private var view: SurfaceView? = null
-    private var shown = false
+
+    var shown = false
+        private set
+
+    /** Whether any part of the app asked for a cover, even if its picture is not there yet. */
+    val wanted get() = entries.isNotEmpty()
 
     fun attach(next: Activity) {
-        removeView()
+        detach()
         activity = next
-        addView()
+        entries.values.forEach(::refresh)
+        // With an engine that outlives its activities the plugin is attached before the activity
+        // has set its content.
+        if (entries.values.any { it.surface == null }) {
+            whenReady(next) { entries.values.forEach(::refresh) }
+        }
     }
 
     fun detach() {
-        removeView()
+        entries.values.forEach {
+            it.surface?.remove()
+            it.surface = null
+        }
         activity = null
+        shown = false
     }
 
-    fun set(next: CoverPicture?) {
-        removeView()
-        picture = next
-        bitmap = next?.let {
-            Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888).apply {
-                copyPixelsFromBuffer(ByteBuffer.wrap(it.pixels))
-            }
-        }
-        addView()
+    /** Registers the cover [id], or changes what is given of it. */
+    fun set(id: Int, picture: CoverPicture? = null, place: CoverPlace? = null) {
+        val entry = entries.getOrPut(id, ::Entry)
+        picture?.let { entry.picture = it }
+        place?.let { entry.place = it }
+        refresh(entry)
+    }
+
+    fun remove(id: Int) {
+        entries.remove(id)?.surface?.remove()
+    }
+
+    fun clear() {
+        entries.values.forEach { it.surface?.remove() }
+        entries.clear()
     }
 
     fun show() {
-        val cover = bitmap ?: return
-        draw {
-            // The last row and column of the picture are only partly covered when the size is not a
-            // whole number of pixels.
-            it.drawColor(Color.BLACK)
-            it.drawBitmap(cover, 0f, 0f, null)
-        }
         shown = true
+        entries.values.forEach { it.surface?.draw(true) }
     }
 
     fun hide() {
         // Every millisecond counts on the way out, where a panel is often reported first.
         if (!shown) return
         shown = false
-        draw { it.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR) }
+        entries.values.forEach { it.surface?.draw(false) }
     }
 
-    private fun draw(paint: (Canvas) -> Unit) {
+    private fun refresh(entry: Entry) {
+        val current = activity ?: return
+        val picture = entry.picture ?: return
+        val place = entry.place ?: return
+        val surface = entry.surface ?: open(current) { shown }?.also { entry.surface = it } ?: return
+        surface.update(picture, place)
+    }
+}
+
+/** A see-through [SurfaceView] above the Flutter view. */
+internal class CoverSurfaceView private constructor(
+    private val content: ViewGroup,
+    private val flutter: View,
+    private val shown: () -> Boolean,
+    private val onTouched: () -> Unit
+) : CoverSurface, SurfaceHolder.Callback {
+    private var view: SurfaceView? = null
+    private var picture: CoverPicture? = null
+    private var place: CoverPlace? = null
+
+    override fun update(picture: CoverPicture, place: CoverPlace) {
+        val old = this.picture
+        this.picture = picture
+        val layout = if (place == this.place) null else layout(place)
+        this.place = place
+        val current = view
+        if (current == null) {
+            view = create(picture, layout ?: layout(place))
+            return
+        }
+        if (layout != null) current.layoutParams = layout
+        if (picture === old) return
+        // The system scales it, so the bitmap is copied as it is.
+        if (picture.width != old?.width || picture.height != old.height) {
+            current.holder.setFixedSize(picture.width, picture.height)
+        }
+        if (shown()) draw(true)
+    }
+
+    override fun draw(visible: Boolean) {
+        val cover = picture?.bitmap ?: return
         val holder = view?.holder ?: return
         if (!holder.surface.isValid) return
         val canvas = holder.lockCanvas() ?: return
-        paint(canvas)
+        if (visible) {
+            // The last row and column of the picture are only partly covered when the size is not a
+            // whole number of pixels.
+            canvas.drawColor(Color.BLACK)
+            canvas.drawBitmap(cover, 0f, 0f, null)
+        } else {
+            canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        }
         holder.unlockCanvasAndPost(canvas)
     }
 
-    private fun addView() {
-        val cover = picture ?: return
-        val content = activity?.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val flutter = flutterView(content) ?: return
-        val origin = IntArray(2).also { flutter.getLocationInWindow(it) }
-        val base = IntArray(2).also { content.getLocationInWindow(it) }
-        val place = FrameLayout.LayoutParams(cover.viewWidth, cover.viewHeight, Gravity.TOP or Gravity.LEFT)
-        place.leftMargin = origin[0] - base[0] + cover.left
-        place.topMargin = origin[1] - base[1] + cover.top
-        view = SurfaceView(content.context).also {
+    override fun remove() {
+        val current = view ?: return
+        view = null
+        current.holder.removeCallback(this)
+        content.removeView(current)
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        // New or resized, and so empty.
+        if (shown()) draw(true)
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+
+    private fun create(picture: CoverPicture, layout: FrameLayout.LayoutParams): SurfaceView {
+        // Copied now, because there is no time for it when the app is leaving.
+        picture.bitmap
+        return SurfaceView(content.context).also {
             it.setZOrderOnTop(true)
             it.holder.setFormat(PixelFormat.TRANSLUCENT)
-            // The system scales it, so the bitmap is copied as it is.
-            it.holder.setFixedSize(cover.width, cover.height)
+            it.holder.setFixedSize(picture.width, picture.height)
+            it.holder.addCallback(this)
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             // It lies above the app, so it is asked first. False hands the touch on to the app.
             @Suppress("ClickableViewAccessibility")
@@ -142,24 +241,34 @@ internal class InstantCover(private val onTouched: () -> Unit) {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) onTouched()
                 false
             }
-            content.addView(it, place)
+            content.addView(it, layout)
         }
     }
 
-    private fun removeView() {
-        val current = view ?: return
-        view = null
-        shown = false
-        (current.parent as? ViewGroup)?.removeView(current)
+    private fun layout(place: CoverPlace): FrameLayout.LayoutParams {
+        val origin = IntArray(2).also { flutter.getLocationInWindow(it) }
+        val base = IntArray(2).also { content.getLocationInWindow(it) }
+        return FrameLayout.LayoutParams(place.width, place.height, Gravity.TOP or Gravity.LEFT).apply {
+            leftMargin = origin[0] - base[0] + place.left
+            topMargin = origin[1] - base[1] + place.top
+        }
     }
 
-    private fun flutterView(parent: ViewGroup): View? {
-        for (i in 0 until parent.childCount) {
-            val child = parent.getChildAt(i)
-            if (child is FlutterView) return child
-            (child as? ViewGroup)?.let { flutterView(it) }?.let { return it }
+    companion object {
+        fun open(activity: Activity, shown: () -> Boolean, onTouched: () -> Unit): CoverSurface? {
+            val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return null
+            val flutter = flutterView(content) ?: return null
+            return CoverSurfaceView(content, flutter, shown, onTouched)
         }
-        return null
+
+        private fun flutterView(parent: ViewGroup): View? {
+            for (i in 0 until parent.childCount) {
+                val child = parent.getChildAt(i)
+                if (child is FlutterView) return child
+                (child as? ViewGroup)?.let { flutterView(it) }?.let { return it }
+            }
+            return null
+        }
     }
 }
 
@@ -181,6 +290,7 @@ internal class LeaveWatcher(
     private var observer: ViewTreeObserver? = null
     private var resumed = true
     private var reason: CoverReason? = null
+    private var keys = 0
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = onSystemKey(intent.getStringExtra("reason"))
@@ -239,14 +349,15 @@ internal class LeaveWatcher(
         }
     }
 
-    internal fun onSystemKey(key: String?) {
+    internal fun onSystemKey(name: String?) {
         val current = watched ?: return
-        if (key != "recentapps" && key != "homekey") return
+        if (name != "recentapps" && name != "homekey") return
         if (!resumed || current.isInPictureInPictureMode) return
         report(CoverReason.RECENTS)
+        val key = ++keys
         // Nothing follows when the key had no effect, so make sure that the app is not left covered.
         later(if (sdk == Build.VERSION_CODES.Q) SETTLE_HELD_MS else SETTLE_MS) {
-            if (watched === current && resumed && current.hasWindowFocus()) report(null)
+            if (key == keys && watched === current && resumed && current.hasWindowFocus()) report(null)
         }
     }
 
@@ -271,10 +382,29 @@ internal class LeaveWatcher(
         when {
             // Still in view and in use, as a small window.
             paused.isInPictureInPictureMode -> report(null)
-            // Up to Android 9 the half of a split screen that is not touched is paused.
-            paused.isInMultiWindowMode -> Unit
-            else -> report(CoverReason.RECENTS)
+            // Before Android 12 the half of a split screen that is not touched can be paused, while
+            // the user still reads it. It is covered when it stops.
+            paused.isInMultiWindowMode && sdk < Build.VERSION_CODES.S -> Unit
+            else -> {
+                report(CoverReason.RECENTS)
+                // Since Android 12 an activity can enter picture-in-picture by itself, and is told so
+                // after its pause.
+                if (sdk >= Build.VERSION_CODES.S) later(PICTURE_IN_PICTURE_MS) {
+                    if (watched === paused && paused.isInPictureInPictureMode) report(null)
+                }
+            }
         }
+    }
+
+    override fun onActivityStarted(started: Activity) {
+        // Back in a split screen, where it is not always resumed.
+        if (started === watched && started.isInMultiWindowMode) report(null)
+    }
+
+    override fun onActivityStopped(stopped: Activity) {
+        if (stopped !== watched) return
+        resumed = false
+        report(CoverReason.RECENTS)
     }
 
     override fun onActivityResumed(next: Activity) {
@@ -290,8 +420,6 @@ internal class LeaveWatcher(
     }
 
     override fun onActivityCreated(created: Activity, state: Bundle?) = Unit
-    override fun onActivityStarted(started: Activity) = Unit
-    override fun onActivityStopped(stopped: Activity) = Unit
     override fun onActivitySaveInstanceState(saved: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(destroyed: Activity) = Unit
 
@@ -301,5 +429,7 @@ internal class LeaveWatcher(
         // On Android 10 the app keeps the focus while the finger drags it to the list, so a swipe
         // that is still going on looks like one without effect.
         const val SETTLE_HELD_MS = 5_000L
+
+        const val PICTURE_IN_PICTURE_MS = 300L
     }
 }

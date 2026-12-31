@@ -35,7 +35,7 @@ Each one is a flag of `AntiVirtualGuard`. None of them asks the user for a permi
 |---|---|---|---|
 | **Block unsafe devices** | `blockOn` | Covers the app while one of the signals you pick is detected, and scans again when the network changes or the app returns. Your own screen: `blockedBuilder`. | <img src="doc/images/features/blocked.png" width="180" alt="The built-in blocking screen"> |
 | **Overlay prompt** | `detectOverlays` | Android: tells the user that another app's window covers yours, with a button to the settings that turn it off. Your own dialog: `overlayBuilder`. | <img src="doc/images/features/overlay-prompt.png" width="180" alt="The overlay prompt"> |
-| **Recent apps cover** | `coverInRecents` | Shows your app's icon instead of its content in the task manager. Your own view: `privacyCoverBuilder`. | <img src="doc/images/features/recents-cover.png" width="180" alt="The covered app in the recent apps list"> |
+| **Recent apps cover** | `coverInRecents` | Shows your app's icon (a lock on iOS) instead of its content in the task manager. Your own view: `privacyCoverBuilder`. | <img src="doc/images/features/recents-cover.png" width="180" alt="The covered app in the recent apps list"> |
 | **Panel cover** | `coverUnderSystemPanel` | Also covers the app while the notification or settings panel is open. The same builder is told which case it is. | <img src="doc/images/features/panel-cover.png" width="180" alt="A custom cover under the notification panel"> |
 | **Screen protection** | `protectScreen` | Android: blocks screenshots and recording, drops touches that pass through an overlay and hides overlays on Android 12+. iOS: blurs the app while it is recorded, mirrored or in the app switcher. | <img src="doc/images/features/protected.png" width="180" alt="An empty card in the recent apps list, because the window is secure"> |
 | **Scan report** | `onReport` | Every finished scan with its evidence. Or call `scan()` yourself, without the widget. | <img src="doc/images/features/scan-report.png" width="180" alt="A scan report listing the detected signals with their evidence"> |
@@ -65,6 +65,7 @@ if (report.hasAny({AntiVirtualSignal.vpn, AntiVirtualSignal.mockLocation})) {
 - **Emulators and rooted phones do not block by default.** Add `AntiVirtualSignal.emulator` and `rooted` to `blockOn` if your app must refuse them.
 - **An overlay is noticed at the next touch**, not when it appears, and Android does not tell your app which app it belongs to.
 - **Android 7.0 and 7.1** show an empty card in the recent apps list instead of your cover, and block screenshots while `coverInRecents` is on.
+- **The covers are tested on Android 7.0 to 17**, on emulators. On iOS they have not been tried on a device yet.
 - **iPhone Mirroring is not detected.** Apple offers no supported way.
 
 All 23 signals and how they are detected, every option and the known limits: [doc/details.md](doc/details.md). For your server: [doc/server-verification.md](doc/server-verification.md). To make an attack harder: [doc/hardening.md](doc/hardening.md).

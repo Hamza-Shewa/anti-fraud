@@ -8,8 +8,12 @@ import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
+import org.mockito.Mockito.atLeastOnce
 import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -18,7 +22,9 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class CoverPictureTest {
     private val map = mapOf<String, Any?>(
@@ -28,21 +34,119 @@ internal class CoverPictureTest {
 
     @Test
     fun readsWhatDartSends() {
-        val picture = CoverPicture.from(map)!!
-        assertEquals(
-            listOf(2, 3, 0, 10, 20, 30),
-            picture.run { listOf(width, height, left, top, viewWidth, viewHeight) }
-        )
+        assertEquals(listOf(2, 3), CoverPicture.from(map)!!.run { listOf(width, height) })
+        assertEquals(CoverPlace(0, 10, 20, 30), CoverPlace.from(map))
     }
 
     @Test
     fun anIncompletePictureIsNotUsed() {
         // Copying too few pixels into the bitmap would crash the app.
         for (broken in listOf(
-            null, map - "pixels", map + ("height" to 4), map + ("width" to 0), map - "viewWidth"
+            map - "pixels", map + ("height" to 4), map + ("width" to 0), map - "height"
         )) {
-            assertNull(CoverPicture.from(broken), broken?.minus("pixels").toString())
+            assertNull(CoverPicture.from(broken), (broken - "pixels").toString())
         }
+        for (broken in listOf(map - "viewWidth", map + ("viewHeight" to 0), map - "left")) {
+            assertNull(CoverPlace.from(broken), (broken - "pixels").toString())
+        }
+    }
+}
+
+internal class InstantCoverTest {
+    private class Surface : CoverSurface {
+        var place: CoverPlace? = null
+        var visible = false
+        var removed = false
+        override fun update(picture: CoverPicture, place: CoverPlace) { this.place = place }
+        override fun draw(visible: Boolean) { this.visible = visible }
+        override fun remove() { removed = true }
+    }
+
+    private val opened = mutableListOf<Surface>()
+    private val ready = mutableListOf<() -> Unit>()
+    private var hasFlutterView = true
+    private val cover = InstantCover(
+        open = { _, _ -> if (hasFlutterView) Surface().also { opened += it } else null },
+        whenReady = { _, action -> ready += action }
+    )
+    private val activity = mock(Activity::class.java)
+    private val picture = CoverPicture(ByteArray(4), 1, 1)
+    private val place = CoverPlace(0, 0, 10, 10)
+
+    @Test
+    fun everyCoverIsShownAndHidden() {
+        cover.attach(activity)
+        cover.set(1, picture, place)
+        cover.set(2, picture, place)
+        cover.show()
+        assertEquals(listOf(true, true), opened.map { it.visible })
+        cover.hide()
+        assertEquals(listOf(false, false), opened.map { it.visible })
+    }
+
+    @Test
+    fun removingOneCoverLeavesTheOther() {
+        cover.attach(activity)
+        cover.set(1, picture, place)
+        cover.set(2, picture, place)
+        cover.remove(2)
+        assertEquals(listOf(false, true), opened.map { it.removed })
+        assertTrue(cover.wanted)
+        cover.show()
+        assertTrue(opened[0].visible)
+        cover.remove(1)
+        assertFalse(cover.wanted)
+    }
+
+    @Test
+    fun aCoverIsWantedBeforeItsPictureIsThere() {
+        cover.attach(activity)
+        cover.set(1)
+        assertTrue(cover.wanted)
+        assertEquals(0, opened.size)
+        cover.set(1, picture, place)
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    fun aNewPictureOrPlaceKeepsTheSurface() {
+        cover.attach(activity)
+        cover.set(1, picture, place)
+        val moved = place.copy(left = 5)
+        cover.set(1, place = moved)
+        cover.set(1, picture = CoverPicture(ByteArray(4), 1, 1))
+        assertEquals(moved, opened.single().place)
+        assertFalse(opened.single().removed)
+    }
+
+    @Test
+    fun itComesBackWithTheNextActivityEvenBeforeThatHasAFlutterView() {
+        cover.attach(activity)
+        cover.set(1, picture, place)
+        cover.show()
+        cover.detach()
+        assertTrue(opened.single().removed)
+        assertFalse(cover.shown)
+
+        hasFlutterView = false
+        cover.attach(mock(Activity::class.java))
+        assertEquals(1, opened.size)
+        hasFlutterView = true
+        ready.single()()
+        assertEquals(place, opened[1].place)
+        cover.show()
+        assertTrue(opened[1].visible)
+    }
+
+    @Test
+    fun aLateAnswerOfAnOldActivityIsIgnored() {
+        cover.set(1, picture, place)
+        hasFlutterView = false
+        cover.attach(activity)
+        cover.detach()
+        hasFlutterView = true
+        ready.single()()
+        assertEquals(0, opened.size)
     }
 }
 
@@ -151,6 +255,20 @@ internal class LeaveWatcherTest {
     }
 
     @Test
+    fun theCheckOfAnEarlierSwipeDoesNotUncoverTheNextOne() {
+        val watcher = watcher(sdk = 29)
+        `when`(activity.hasWindowFocus()).thenReturn(true)
+        watcher.onSystemKey("recentapps")
+        watcher.onTouched()
+        watcher.onSystemKey("recentapps")
+        seen.clear()
+        pending[0]()
+        assertEquals(emptyList(), seen)
+        pending[1]()
+        assertEquals(listOf<CoverReason?>(null), seen)
+    }
+
+    @Test
     fun aSwipeThatIsStillHeldStaysCovered() {
         val watcher = watcher()
         `when`(activity.hasWindowFocus()).thenReturn(false)
@@ -202,6 +320,45 @@ internal class LeaveWatcherTest {
     }
 
     @Test
+    fun aSplitScreenIsCoveredWhenItLeaves() {
+        `when`(activity.isInMultiWindowMode).thenReturn(true)
+        // Another app took its place, without a key.
+        val old = watcher(sdk = 28)
+        old.onActivityPaused(activity)
+        old.onActivityStopped(activity)
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+        // Another screen of this app does not count.
+        val other = screen()
+        `when`(other.isInMultiWindowMode).thenReturn(true)
+        old.onActivityStarted(other)
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+        // Back, while the other half is the one in use.
+        old.onActivityStarted(activity)
+        assertEquals(listOf(CoverReason.RECENTS, null), seen)
+        // Since Android 12 both halves stay resumed until they leave.
+        seen.clear()
+        watcher(sdk = 31).onActivityPaused(activity)
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+    }
+
+    @Test
+    fun pictureInPictureThatStartsAfterThePauseIsUncovered() {
+        val watcher = watcher()
+        watcher.onActivityPaused(activity)
+        `when`(activity.isInPictureInPictureMode).thenReturn(true)
+        pending.single()()
+        assertEquals(listOf(CoverReason.RECENTS, null), seen)
+        // An app that just left stays covered.
+        seen.clear()
+        pending.clear()
+        `when`(activity.isInPictureInPictureMode).thenReturn(false)
+        watcher.onActivityResumed(activity)
+        watcher.onActivityPaused(activity)
+        pending.single()()
+        assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
+    }
+
+    @Test
     fun pictureInPictureStaysVisible() {
         val watcher = watcher()
         // The home button starts it.
@@ -249,6 +406,41 @@ internal class LeaveWatcherTest {
         assertEquals(listOf<CoverReason?>(CoverReason.RECENTS), seen)
         plugin.onDetachedFromActivity()
         verify(application).unregisterActivityLifecycleCallbacks(plugin.leaving)
+    }
+
+    @Test
+    fun thePluginShowsTheCoverBeforeThePauseReturns() {
+        `when`(activity.window.attributes).thenReturn(mock(WindowManager.LayoutParams::class.java))
+        val binding = mock(ActivityPluginBinding::class.java)
+        `when`(binding.activity).thenReturn(activity)
+        val plugin = FlutterAntiVirtualsPlugin()
+        plugin.onAttachedToActivity(binding)
+        plugin.onLeaving.onListen(null, mock(EventChannel.EventSink::class.java))
+        plugin.leaving.onWindowFocusChanged(false)
+        assertFalse(plugin.cover.shown)
+        plugin.leaving.onActivityPaused(activity)
+        assertTrue(plugin.cover.shown)
+        plugin.leaving.onActivityResumed(activity)
+        assertFalse(plugin.cover.shown)
+
+        val result = mock(MethodChannel.Result::class.java)
+        plugin.onMethodCall(MethodCall("setRecentsCover", mapOf("id" to 7)), result)
+        assertTrue(plugin.cover.wanted)
+        verify(result).success(null)
+        // The version is 0 here, so older than Android 8.
+        verify(activity.window).addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // The next activity gets the covers too.
+        plugin.cover.set(7, CoverPicture(ByteArray(4), 1, 1), CoverPlace(0, 0, 1, 1))
+        clearInvocations(activity)
+        plugin.onAttachedToActivity(binding)
+        verify(activity, atLeastOnce()).findViewById<View>(android.R.id.content)
+        plugin.onMethodCall(MethodCall("setRecentsCover", mapOf("id" to 7, "pixels" to ByteArray(3))), result)
+        verify(result).error(eq("bad_cover"), any(), any())
+        plugin.onMethodCall(MethodCall("removeRecentsCover", 7), result)
+        assertFalse(plugin.cover.wanted)
+        plugin.cover.set(8)
+        plugin.onLeaving.onCancel(null)
+        assertFalse(plugin.cover.wanted)
     }
 
     @Test
