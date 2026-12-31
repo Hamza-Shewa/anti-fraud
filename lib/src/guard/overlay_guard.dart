@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+// material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../flutter_anti_virtuals_platform_interface.dart';
