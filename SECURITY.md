@@ -6,7 +6,7 @@ This repository holds two packages: the `anti_fraud` plugin and the
 ## Reporting a vulnerability
 
 Report it privately through
-[GitHub's vulnerability reporting](https://github.com/Hamza-Shewa/flutter-anti-virtuals/security/advisories/new).
+[GitHub's vulnerability reporting](https://github.com/Hamza-Shewa/anti-fraud/security/advisories/new).
 Do not open a public issue for it.
 
 Say which package and version you used, what an attacker can do and how to
