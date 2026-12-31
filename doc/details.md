@@ -647,8 +647,8 @@ The table covers Android and iOS. For macOS, Windows, Linux and the web see
 | `hooked` | yes | yes | Instrumentation in the app process. Android: Frida, Xposed, LSPosed, EdXposed, Substrate or Riru and Zygisk libraries in `/proc/self/maps`, Frida threads, `XposedBridge` classes, hooking managers and files, framework frames in the plugin's own call stack, and Frida's default port when one of these is found too. iOS: injected Frida, Substrate, Substitute, libhooker and ElleKit libraries, hooking classes, `DYLD_INSERT_LIBRARIES`, and the Frida port when one of these is found too |
 | `debugger` | yes | yes | A Java debugger or `TracerPid` on Android, `P_TRACED` on iOS |
 | `screenCapture` | yes | yes | External and wireless displays, screen recording on Android 15+, iOS `isCaptured`. Before Android 15, casting and recording through a private virtual display are invisible |
-| `developerOptions` | yes | no | `DEVELOPMENT_SETTINGS_ENABLED` |
-| `adb` | yes | no | USB and wireless debugging |
+| `developerOptions` | up to Android 16 | no | `DEVELOPMENT_SETTINGS_ENABLED`. On Android 17 and later usually unsupported, see [Limits](#limits) |
+| `adb` | up to Android 16 | no | USB and wireless debugging. On Android 17 and later usually unsupported, see [Limits](#limits) |
 | `clockTampering` | yes | with `trustedTime` | Automatic time or time zone off, skew against server time |
 | `untrustedInstaller` | yes | no | An installer that is not in `trustedInstallers` (Play, Galaxy Store, AppGallery, Amazon and GetApps by default). On Android 11+ an install started from the shell that claims an installer, as in `adb install -i com.android.vending`, is reported too. Builds installed with adb, debug builds included, report no installer |
 | `signatureMismatch` | yes | with `expectedTeamIds` | Android: signing certificate SHA-256 against `expectedSignatureSha256`. iOS: the team ID in the app's keychain access group against `expectedTeamIds`, and an App Store build whose binary is no longer encrypted (a dumped copy) |
@@ -706,6 +706,14 @@ The desktop and web checks are best effort. They read what the operating
 system or browser tells any program, so a user who controls the machine can
 hide a VPN behind an unusual adapter name or patch `navigator.webdriver`.
 Nothing there can be attested, and `verify()` is not available.
+
+Android 17 hides the debugging settings: after an update of it, USB debugging,
+wireless debugging and the developer options [always read as
+off](https://developer.android.com/reference/android/provider/Settings.Global#ADB_ENABLED),
+also while they are on. An app cannot tell whether a phone has that update, so
+from Android 17 on `adb` and `developerOptions` are unsupported unless a
+setting reads as on. A server policy that lists them in `requiredSignals`
+rejects these phones.
 
 The lists of known apps (mock location, remote control, cloners, root
 managers, hooking apps, automation tools) need updates as new tools appear. Location and camera

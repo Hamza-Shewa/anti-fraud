@@ -1,5 +1,9 @@
 ## Unreleased
 
+* Android 17: `adb` and `developerOptions` no longer look clean when Android
+  hides them. An update of Android 17 tells every app that debugging is off, so
+  "off" is now reported as unsupported there. If your server lists one of them
+  in `requiredSignals`, it rejects these phones; remove it from the list.
 * Android: recognise Virtual Master, an app that runs a whole Android system.
   VMOS+ and VPhoneOS too. `clonedApp` reports them, and VMOS, X8 Sandbox, F1 VM
   and Twoyi, when they are installed on the phone. Inside one, `emulator`

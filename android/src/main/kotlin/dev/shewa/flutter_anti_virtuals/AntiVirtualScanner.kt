@@ -224,15 +224,19 @@ internal class AntiVirtualScanner(private val context: Context) {
         Settings.Global.getInt(context.contentResolver, name)
     } catch (_: Throwable) { null }
 
-    private fun developerOptions(): Detection =
-        Detection.of(if (globalInt(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) == 1) listOf("developer options enabled") else emptyList())
+    private fun developerOptions(): Detection = Rules.debugSettings(
+        Build.VERSION.SDK_INT,
+        listOf("developer options enabled" to globalInt(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED))
+    )
 
-    private fun adb(): Detection {
-        val details = mutableListOf<String>()
-        if (globalInt(Settings.Global.ADB_ENABLED) == 1) details += "USB debugging enabled"
-        if (Build.VERSION.SDK_INT >= 30 && globalInt("adb_wifi_enabled") == 1) details += "wireless debugging enabled"
-        return Detection.of(details)
-    }
+    private fun adb(): Detection = Rules.debugSettings(
+        Build.VERSION.SDK_INT,
+        listOf(
+            "USB debugging enabled" to globalInt(Settings.Global.ADB_ENABLED),
+            "wireless debugging enabled" to
+                if (Build.VERSION.SDK_INT >= 30) globalInt("adb_wifi_enabled") else null
+        )
+    )
 
     private fun clockTampering(config: ScanConfig): Detection {
         val details = Rules.clockDetails(

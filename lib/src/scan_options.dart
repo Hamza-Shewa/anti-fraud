@@ -108,10 +108,12 @@ class ScanOptions {
   /// and headless Chrome. iOS gives an app no way to tell.
   final bool checkAutomation;
 
-  /// Android developer options enabled.
+  /// Android developer options enabled. Android 17 hides this from apps, so
+  /// the result is unsupported there unless the setting reads as on.
   final bool checkDeveloperOptions;
 
-  /// USB or wireless debugging enabled.
+  /// USB or wireless debugging enabled. Android 17 hides this from apps, so
+  /// the result is unsupported there unless a setting reads as on.
   final bool checkAdb;
 
   /// Automatic time off, or skew against [trustedTime].
