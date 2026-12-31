@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -64,6 +65,24 @@ abstract class FlutterAntiVirtualsPlatform extends PlatformInterface {
   /// Emits after the user takes a screenshot. Platforms that cannot tell never
   /// emit.
   Stream<void> get screenshots => const Stream<void>.empty();
+
+  /// Emits true when a touch shows that another app's window covers this app,
+  /// and false when a later touch shows that it is gone. Platforms that cannot
+  /// tell never emit.
+  Stream<bool> get overlayChanges => const Stream<bool>.empty();
+
+  /// Opens the system settings where apps lose the right to display over other
+  /// apps. Returns false where there is no such screen.
+  Future<bool> openOverlaySettings() async => false;
+
+  /// Keeps the Back button away from the app while [hold] is true, so that it
+  /// does not leave a page under an overlay prompt. Does nothing on platforms
+  /// without overlay detection.
+  Future<void> holdBackButton(bool hold) async {}
+
+  /// The app's own launcher icon as an encoded image, or null where it is not
+  /// available.
+  Future<Uint8List?> appIcon() async => null;
 
   /// Ties the app's data to this device again, so `appDataMigrated` reads
   /// clean until the data moves again. Returns false where there is no such

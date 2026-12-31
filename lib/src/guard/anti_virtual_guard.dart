@@ -17,6 +17,7 @@ import '../screen_protection.dart';
 import '../screen_protection_coordinator.dart';
 import '../signal.dart';
 import 'messages.dart';
+import 'overlay_guard.dart';
 
 /// Builds the screen shown while [matches] (in [AntiVirtualSignal] order) are
 /// detected, for example `[vpn, mockLocation]`.
@@ -71,6 +72,10 @@ class AntiVirtualGuard extends StatefulWidget {
     this.liveDebounce = const Duration(milliseconds: 500),
     this.scanTimeout = const Duration(seconds: 10),
     this.protectScreen,
+    this.detectOverlays = false,
+    this.overlayBuilder,
+    this.showOverlaySettings = true,
+    this.onOverlayChanged,
     this.failClosed = false,
     this.blockOnInstalledApps = false,
     this.unmountWhileBlocked = true,
@@ -178,6 +183,33 @@ class AntiVirtualGuard extends StatefulWidget {
   /// Pair it with [AntiVirtualSignal.screenCapture] in [blockOn] to hide the
   /// app while the screen is recorded or mirrored.
   final ScreenProtectionOptions? protectScreen;
+
+  /// Android: cover the app with a prompt when a touch shows that another
+  /// app's window is on top of it, until that window is gone. Off by default,
+  /// because harmless apps (chat bubbles, screen dimmers) cover yours too.
+  /// Needs no permission. The touch that brings up the prompt still reaches
+  /// your app; [ScreenProtectionOptions.filterObscuredTouches] keeps such
+  /// touches out. See
+  /// [FlutterAntiVirtuals.overlayChanges] for what Android can and cannot
+  /// tell, and [OverlayGuard] for the same prompt without the scans.
+  ///
+  /// The blocking and loading screens come first: overlays are not watched
+  /// while one of them is shown.
+  final bool detectOverlays;
+
+  /// Replaces the built-in overlay prompt, see [OverlayGuard.builder].
+  final OverlayPromptBuilder? overlayBuilder;
+
+  /// Show the button that opens the overlay settings on the built-in overlay
+  /// prompt. An [overlayBuilder] gets the same action as
+  /// [OverlayPrompt.openSettings].
+  final bool showOverlaySettings;
+
+  /// Called with true when an overlay is detected and with false when the
+  /// prompt closes (only with [detectOverlays]). It also closes when the user
+  /// tries again or comes back to the app, so false does not prove that the
+  /// overlay is gone. Do not unlock anything on it.
+  final ValueChanged<bool>? onOverlayChanged;
 
   /// Waits this long after a network change before scanning, so a burst of
   /// changes (a VPN coming up touches several networks) causes one scan.
@@ -424,19 +456,13 @@ class _AntiVirtualGuardState extends State<AntiVirtualGuard>
     }
   }
 
-  Locale _resolveLocale() {
-    final explicit = widget.locale;
-    if (explicit != null) return explicit;
-    final device = WidgetsBinding.instance.platformDispatcher.locales;
-    for (final locale in device) {
-      if (AntiVirtualMessages.supportedLanguages.contains(
-        locale.languageCode,
-      )) {
-        return locale;
-      }
-    }
-    return const Locale('en');
-  }
+  AntiVirtualMessages _resolveMessages() =>
+      widget.messages ??
+      (widget.locale != null
+          ? AntiVirtualMessages.forLocale(widget.locale)
+          : AntiVirtualMessages.forDevice(
+              WidgetsBinding.instance.platformDispatcher,
+            ));
 
   @override
   Widget build(BuildContext context) {
@@ -452,9 +478,7 @@ class _AntiVirtualGuardState extends State<AntiVirtualGuard>
                 widget.blockedBuilder?.call(context, _matches) ??
                 _DefaultBlockedScreen(
                   matches: _matches,
-                  messages:
-                      widget.messages ??
-                      AntiVirtualMessages.forLocale(_resolveLocale()),
+                  messages: _resolveMessages(),
                   remainingSeconds: widget.forceExit ? _remaining : null,
                   onRetry: widget.showRetry ? _monitor.rescan : null,
                   retrying: _monitor.isScanning,
@@ -465,30 +489,39 @@ class _AntiVirtualGuardState extends State<AntiVirtualGuard>
         _childAllowed && !(cover != null && widget.unmountWhileBlocked);
     return _GuardScope(
       monitor: _monitor,
-      child: Stack(
-        textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
-        children: <Widget>[
-          // Not built before the first clean scan. Afterwards it stays mounted
-          // so state survives, but while covered it is hidden, unfocusable,
-          // cannot be hit and its tickers (animations) are paused.
-          if (showChild)
-            Positioned.fill(
-              child: Offstage(
-                offstage: cover != null,
-                child: TickerMode(
-                  enabled: cover == null,
-                  child: ExcludeFocus(
-                    excluding: cover != null,
-                    child: IgnorePointer(
-                      ignoring: cover != null,
-                      child: widget.child,
+      child: OverlayGuard(
+        enabled: widget.detectOverlays && cover == null,
+        builder: widget.overlayBuilder,
+        showSettings: widget.showOverlaySettings,
+        messages: _resolveMessages(),
+        onChanged: widget.onOverlayChanged,
+        onError: (error, stackTrace) =>
+            _reportError(error, stackTrace, 'while watching for overlays'),
+        child: Stack(
+          textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+          children: <Widget>[
+            // Not built before the first clean scan. Afterwards it stays mounted
+            // so state survives, but while covered it is hidden, unfocusable,
+            // cannot be hit and its tickers (animations) are paused.
+            if (showChild)
+              Positioned.fill(
+                child: Offstage(
+                  offstage: cover != null,
+                  child: TickerMode(
+                    enabled: cover == null,
+                    child: ExcludeFocus(
+                      excluding: cover != null,
+                      child: IgnorePointer(
+                        ignoring: cover != null,
+                        child: widget.child,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          if (cover != null) Positioned.fill(child: cover),
-        ],
+            if (cover != null) Positioned.fill(child: cover),
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,24 @@
+## Unreleased
+
+* Android: tell the user when another app's window covers yours.
+  `AntiVirtualGuard(detectOverlays: true)` shows a prompt until that window is
+  gone, with your app's icon, a localized text and a button that opens the
+  "Display over other apps" settings (`showOverlaySettings: false` hides it).
+  `overlayBuilder` replaces the prompt with your own dialog or screen and gets
+  the same action, and `onOverlayChanged` reports it. Off by default, and it
+  needs no permission.
+* `OverlayGuard` shows the same prompt around any widget, without the scans.
+  `FlutterAntiVirtuals.instance.overlayChanges` and `openOverlaySettings()`
+  are the parts it is made of.
+* `AntiVirtualMessages` has `overlayTitle`, `overlayMessage` and
+  `overlaySettings`, and `AntiVirtualMessages.forDevice` picks the device's
+  language.
+* Changed: on Android 7.0 to 8.0 `protectScreen` no longer drops touches that
+  pass through an overlay while an accessibility service is on. Those versions
+  report the service's own windows as overlays, so its users could not tap
+  anything. The cost is that nobody with such a service gets this protection
+  there; Android 8.1 and later are not affected.
+
 ## 0.4.0
 
 * `AntiVirtualGuard` and `AntiVirtualMonitor` have a `scanTimeout`, 10

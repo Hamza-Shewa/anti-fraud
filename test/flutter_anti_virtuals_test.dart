@@ -182,6 +182,89 @@ void main() {
     });
   });
 
+  group('overlays', () {
+    const events = EventChannel('flutter_anti_virtuals/overlays');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockStreamHandler(events, null);
+    });
+
+    test('native events arrive as whether the app is covered', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      late MockStreamHandlerEventSink sink;
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (_, s) {
+            sink = s;
+          },
+        ),
+      );
+      final seen = <bool>[];
+      final sub = MethodChannelFlutterAntiVirtuals().overlayChanges.listen(
+        seen.add,
+      );
+      await Future<void>.delayed(Duration.zero);
+      sink.success(true);
+      sink.success(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, [true, false]);
+      await sub.cancel();
+    });
+
+    test('the settings and the icon come from Android', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final calls = <String>[];
+      final png = Uint8List.fromList([1, 2, 3]);
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'appIcon' ? png : true;
+      });
+      expect(await FlutterAntiVirtuals.instance.openOverlaySettings(), isTrue);
+      expect(await MethodChannelFlutterAntiVirtuals().appIcon(), png);
+      expect(calls, ['openOverlaySettings', 'appIcon']);
+    });
+
+    test('Back is held and released on Android only', () async {
+      final held = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'holdBackButton');
+        held.add(call.arguments);
+        return null;
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(true);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(true);
+      await MethodChannelFlutterAntiVirtuals().holdBackButton(false);
+      expect(held, [true, false]);
+      await _SilentPlatform().holdBackButton(true);
+    });
+
+    test('iOS is never asked and never emits', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      var calls = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls++;
+        return true;
+      });
+      final platform = MethodChannelFlutterAntiVirtuals();
+      expect(await platform.openOverlaySettings(), isFalse);
+      expect(await platform.appIcon(), isNull);
+      expect(await platform.overlayChanges.isEmpty, isTrue);
+      expect(calls, 0);
+    });
+
+    test('other platforms have nothing to report', () async {
+      expect(await _SilentPlatform().overlayChanges.isEmpty, isTrue);
+      expect(await _SilentPlatform().openOverlaySettings(), isFalse);
+      expect(await _SilentPlatform().appIcon(), isNull);
+    });
+  });
+
   group('device binding', () {
     setUp(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

@@ -22,6 +22,10 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
   @visibleForTesting
   static const screenshotsChannelName = 'flutter_anti_virtuals/screenshots';
 
+  /// Name of the event channel the native side reports overlays on.
+  @visibleForTesting
+  static const overlaysChannelName = 'flutter_anti_virtuals/overlays';
+
   @override
   Future<AntiVirtualReport> scan(ScanOptions options) async {
     final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
@@ -104,27 +108,69 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
     return PlayIntegrityDialogResult.fromName(outcome);
   }
 
+  @override
+  Future<bool> openOverlaySettings() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    final opened = await methodChannel.invokeMethod<bool>(
+      'openOverlaySettings',
+    );
+    return opened ?? false;
+  }
+
+  @override
+  Future<void> holdBackButton(bool hold) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    await methodChannel.invokeMethod<void>('holdBackButton', hold);
+  }
+
+  @override
+  Future<Uint8List?> appIcon() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    return methodChannel.invokeMethod<Uint8List>('appIcon');
+  }
+
   // One shared stream per event channel: an event channel has a single
   // message handler, so a stream per reader would let the newest listener
   // steal the events and the first one to cancel stop them for everybody.
   // Native starts watching with the first listener and stops with the last.
   @override
-  late final Stream<void> environmentChanges = _openEvents(changesChannelName);
+  late final Stream<void> environmentChanges = _openEvents(
+    changesChannelName,
+    (_) {},
+  );
 
   @override
-  late final Stream<void> screenshots = _openEvents(screenshotsChannelName);
+  late final Stream<void> screenshots = _openEvents(
+    screenshotsChannelName,
+    (_) {},
+  );
+
+  // Only Android marks touches that arrive under another app's window.
+  @override
+  Stream<bool> get overlayChanges =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? _overlayChanges
+      : const Stream<bool>.empty();
+
+  late final Stream<bool> _overlayChanges = _openEvents(
+    overlaysChannelName,
+    (event) => event == true,
+  );
 
   // This is `EventChannel.receiveBroadcastStream` written out, because that
   // reports a failed activation (no native side, for example in a background
   // isolate or a host app's widget test) through `FlutterError.reportError`
   // instead of the stream. Here a missing native side is a stream that never
   // emits, and any other failure is an error event.
-  Stream<void> _openEvents(String channelName) {
+  Stream<T> _openEvents<T>(
+    String channelName,
+    T Function(Object? event) decode,
+  ) {
     const codec = StandardMethodCodec();
     final control = MethodChannel(channelName);
     final messenger = ServicesBinding.instance.defaultBinaryMessenger;
-    late final StreamController<void> controller;
-    controller = StreamController<void>.broadcast(
+    late final StreamController<T> controller;
+    controller = StreamController<T>.broadcast(
       onListen: () async {
         messenger.setMessageHandler(channelName, (reply) async {
           if (reply == null) {
@@ -132,8 +178,7 @@ class MethodChannelFlutterAntiVirtuals extends FlutterAntiVirtualsPlatform {
             return null;
           }
           try {
-            codec.decodeEnvelope(reply);
-            controller.add(null);
+            controller.add(decode(codec.decodeEnvelope(reply)));
           } on PlatformException catch (error, stackTrace) {
             controller.addError(error, stackTrace);
           }
