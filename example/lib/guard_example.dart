@@ -54,6 +54,10 @@ class GuardExampleApp extends StatelessWidget {
           ],
         ),
         onOverlayChanged: (covered) => debugPrint('overlay: $covered'),
+        // Show the app icon instead of the app in the recent apps list, and
+        // while the notification panel is open.
+        coverInRecents: true,
+        coverUnderSystemPanel: true,
         // Close the app a few seconds after blocking (Android and iOS; Apple
         // discourages it, see the README). Off by default.
         forceExit: false,

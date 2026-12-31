@@ -79,6 +79,18 @@ internal class ScreenProtector(
         activity?.let(::applyTo)
     }
 
+    /**
+     * Keep the app's picture out of the recent apps list. Later versions show the cover there, but
+     * Android 7 takes the picture before it tells the app that it is leaving, and only leaves out
+     * secure windows.
+     */
+    var hiddenInRecents = false
+        set(value) {
+            if (field == value) return
+            field = value
+            activity?.let(::applyTo)
+        }
+
     /** Returns true when the protections were applied to a live activity. */
     fun apply(next: ScreenProtectionConfig): Boolean {
         config = next
@@ -117,7 +129,7 @@ internal class ScreenProtector(
         }
         val flag = WindowManager.LayoutParams.FLAG_SECURE
         val secure = ProtectionRules.next(
-            config.secureWindow, window.attributes.flags and flag != 0, ownsSecure
+            config.secureWindow || (hiddenInRecents && sdk < Build.VERSION_CODES.O), window.attributes.flags and flag != 0, ownsSecure
         )
         if (secure.value) window.addFlags(flag) else window.clearFlags(flag)
         ownsSecure = secure.owned

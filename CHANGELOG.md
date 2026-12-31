@@ -13,6 +13,12 @@
 * `AntiVirtualMessages` has `overlayTitle`, `overlayMessage` and
   `overlaySettings`, and `AntiVirtualMessages.forDevice` picks the device's
   language.
+* Hide the app in the recent apps list (task manager, app switcher) on Android
+  and iOS: `AntiVirtualGuard(coverInRecents: true)`, or `PrivacyCover` around
+  any widget. `coverUnderSystemPanel` also hides it while the notification or
+  settings panel is open. The built-in cover shows your app's icon;
+  `privacyCoverBuilder` replaces it and is told which case it covers. Both are
+  off by default and need no permission.
 * Changed: on Android 7.0 to 8.0 `protectScreen` no longer drops touches that
   pass through an overlay while an accessibility service is on. Those versions
   report the service's own windows as overlays, so its users could not tap

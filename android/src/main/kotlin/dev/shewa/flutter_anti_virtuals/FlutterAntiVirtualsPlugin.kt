@@ -24,6 +24,9 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
     private val screenshots = ScreenshotWatcher()
     private lateinit var overlayChannel: EventChannel
     internal val overlays = OverlayWatcher()
+    private lateinit var leavingChannel: EventChannel
+    internal val leaving = LeaveWatcher(later = { delay, action -> mainHandler.postDelayed(action, delay) })
+    private val cover = InstantCover()
     private val protector = ScreenProtector()
     private var activity: Activity? = null
     private lateinit var context: Context
@@ -52,6 +55,19 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
                 overlays.listen { events.success(it) }
 
             override fun onCancel(arguments: Any?) = overlays.stop()
+        })
+        leavingChannel = EventChannel(binding.binaryMessenger, "flutter_anti_virtuals/leaving")
+        leavingChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) =
+                leaving.listen {
+                    if (it == CoverReason.RECENTS) cover.show() else cover.hide()
+                    events.success(it?.wire)
+                }
+
+            override fun onCancel(arguments: Any?) {
+                leaving.stop()
+                setCover(null)
+            }
         })
     }
 
@@ -102,13 +118,22 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         protector.attach(next) { sink?.success("capture") }
         screenshots.attach(next)
         overlays.attach(next)
+        leaving.attach(next)
+        cover.attach(next)
     }
 
     private fun detach() {
         protector.detach()
         screenshots.detach()
         overlays.detach()
+        leaving.detach()
+        cover.detach()
         activity = null
+    }
+
+    private fun setCover(picture: CoverPicture?) {
+        cover.set(picture)
+        protector.hiddenInRecents = picture != null
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -220,6 +245,10 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
                 val config = ScreenProtectionConfig.from(call.arguments as? Map<String, Any?>)
                 result.success(protector.apply(config))
             }
+            "setRecentsCover" -> {
+                setCover(CoverPicture.from(call.arguments as? Map<String, Any?>))
+                result.success(null)
+            }
             "holdBackButton" -> {
                 overlays.holdBack = call.arguments == true
                 result.success(null)
@@ -251,6 +280,9 @@ class FlutterAntiVirtualsPlugin : FlutterPlugin, ActivityAware, MethodCallHandle
         screenshots.stop()
         overlayChannel.setStreamHandler(null)
         overlays.stop()
+        leavingChannel.setStreamHandler(null)
+        leaving.stop()
+        setCover(null)
         calls?.stop()
         calls = null
         watcher?.stop()
