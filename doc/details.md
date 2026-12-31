@@ -511,7 +511,8 @@ None of this needs a permission.
   permission request, because it may go to the list from there.
 - On Android the cover is also built while it is not shown, to have a picture
   of it ready. Animations stand still in it, and it must not contain a
-  `GlobalKey`.
+  `GlobalKey`. Until that picture is there, right after the start, the whole
+  app is hidden behind plain black.
 - Windows of their own lie above the cover and are not hidden: native dialogs
   and the pop-ups of a web view. With `coverUnderSystemPanel` they take the
   focus like a panel does, so the app behind them is covered.

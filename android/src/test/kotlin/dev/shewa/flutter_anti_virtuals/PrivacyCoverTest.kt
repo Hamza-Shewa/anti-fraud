@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class CoverPictureTest {
@@ -55,9 +56,10 @@ internal class CoverPictureTest {
 internal class InstantCoverTest {
     private class Surface : CoverSurface {
         var place: CoverPlace? = null
+        var picture: CoverPicture? = null
         var visible = false
         var removed = false
-        override fun update(picture: CoverPicture, place: CoverPlace) { this.place = place }
+        override fun update(picture: CoverPicture, place: CoverPlace?) { this.place = place; this.picture = picture }
         override fun draw(visible: Boolean) { this.visible = visible }
         override fun remove() { removed = true }
     }
@@ -99,13 +101,16 @@ internal class InstantCoverTest {
     }
 
     @Test
-    fun aCoverIsWantedBeforeItsPictureIsThere() {
+    fun theWholeAppIsHiddenUntilThePictureIsThere() {
         cover.attach(activity)
         cover.set(1)
         assertTrue(cover.wanted)
-        assertEquals(0, opened.size)
+        cover.show()
+        assertTrue(opened.single().visible)
+        assertNull(opened.single().place)
         cover.set(1, picture, place)
-        assertEquals(1, opened.size)
+        assertEquals(place, opened.single().place)
+        assertSame(picture, opened.single().picture)
     }
 
     @Test
