@@ -25,6 +25,7 @@ import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.system.Os
 import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityManager
 import java.io.File
@@ -341,10 +342,31 @@ internal class AntiVirtualScanner(private val context: Context) {
             existingFiles = EmulatorRules.FILES.keys.filter { exists(it) }.toSet(),
             installedPackages = installed(KnownPackages.emulator).toSet(),
             sensorNames = sensors,
-            networkOperatorName = operator
+            networkOperatorName = operator,
+            environment = EmulatorRules.ENVIRONMENT
+                .mapNotNull { name -> System.getenv(name)?.let { name to it } }.toMap(),
+            uid = Process.myUid(),
+            // Virtual Master rewrites /proc/self/status, but not the entries of the threads.
+            threadStatus = try {
+                File("/proc/self/task/${Process.myPid()}/status").readText()
+            } catch (_: Throwable) { null },
+            sdkInt = Build.VERSION.SDK_INT,
+            processId = Process.myPid(),
+            procSelf = try { Os.readlink("/proc/self") } catch (_: Throwable) { null },
+            systemLabel = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) null else try {
+                String(Os.getxattr("/system", "security.selinux"))
+            } catch (_: Throwable) { null },
+            openPaths = EmulatorRules.PROTECTED.keys.filter { opens(it) }.toSet(),
+            selinuxEnforce = try { File("/sys/fs/selinux/enforce").readText() } catch (_: Throwable) { null }
         )
         return Detection.of(EmulatorRules.details(evidence))
     }
+
+    /** Whether the app can list the directory or read the file at [path]. */
+    private fun opens(path: String): Boolean = try {
+        val file = File(path)
+        if (file.isDirectory) file.list() != null else file.inputStream().use { it.read() >= 0 }
+    } catch (_: Throwable) { false }
 
     // ---- root -------------------------------------------------------------
 

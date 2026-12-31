@@ -1,11 +1,13 @@
 ## Unreleased
 
 * Android: recognise Virtual Master, an app that runs a whole Android system.
-  `clonedApp` reports it when it is installed on the phone. Inside it,
-  `emulator` looks for a property that it sets and for its default identity, a
-  Pixel 4 that claims to be a Pixel XL. Each counts as weak evidence, so one
-  alone is not reported. They come from the files of version 3.2.91 and are not
-  confirmed on a running one yet.
+  VMOS+ and VPhoneOS too. `clonedApp` reports them, and VMOS, X8 Sandbox, F1 VM
+  and Twoyi, when they are installed on the phone. Inside one, `emulator`
+  reports it, also without knowing its name: the kernel gives another user id,
+  `/proc/self` is not the process, or `/system` is the data of an app. Each is
+  enough alone. Being able to open `/` or `/proc/version`, which Android keeps
+  from every app, is weak evidence. Confirmed on a Pixel 6a inside Virtual
+  Master 3.2.91, VMOS+ 1.2.4 and VPhoneOS 5.3.2.
 
 ## 0.5.0
 

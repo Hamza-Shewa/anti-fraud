@@ -20,7 +20,24 @@ internal data class EmulatorEvidence(
     val installedPackages: Set<String> = emptySet(),
     /** Names of the device's sensors, or null when they could not be read. */
     val sensorNames: List<String>? = null,
-    val networkOperatorName: String? = null
+    val networkOperatorName: String? = null,
+    /** Environment variables, see [EmulatorRules.ENVIRONMENT]. */
+    val environment: Map<String, String> = emptyMap(),
+    /** The user id that the system reports to the app. */
+    val uid: Int? = null,
+    /** `/proc/self/task/<tid>/status` of the main thread, or null when it could not be read. */
+    val threadStatus: String? = null,
+    val sdkInt: Int = 0,
+    /** The process id that the system reports to the app. */
+    val processId: Int? = null,
+    /** Target of the `/proc/self` link, read on a thread other than the main one, or null. */
+    val procSelf: String? = null,
+    /** SELinux label of `/system`, or null when it could not be read. */
+    val systemLabel: String? = null,
+    /** Paths from [EmulatorRules.PROTECTED] that the app could open. */
+    val openPaths: Set<String> = emptySet(),
+    /** Content of `/sys/fs/selinux/enforce`, or null when the app may not read it, as on most phones. */
+    val selinuxEnforce: String? = null
 )
 
 /**
@@ -60,6 +77,9 @@ internal object EmulatorRules {
         VIRTUAL_MASTER_PROPERTY
     )
 
+    /** Environment variables that Virtual Master sets for every app inside it. */
+    val ENVIRONMENT = listOf("VMPKG", "VMID")
+
     /** Files only present on emulators, with the product they belong to. */
     val FILES = mapOf(
         "/dev/qemu_pipe" to "qemu",
@@ -94,11 +114,23 @@ internal object EmulatorRules {
         "/ueventd.ranchu.rc" to "qemu",
         "/fstab.goldfish" to "qemu",
         "/init.goldfish.rc" to "qemu",
-        "/ueventd.goldfish.rc" to "qemu"
+        "/ueventd.goldfish.rc" to "qemu",
+        "/dev/vmproc" to "Virtual Master",
+        "/system/bin/vmos_fuse_bridge" to "VMOS",
+        "/ueventd.titan.rc" to "VPhoneOS"
     )
 
-    /** Emulator hardware names (`Build.HARDWARE`, `ro.hardware`). */
-    private val emulatorHardware = listOf("goldfish", "ranchu", "vbox86", "ttvm_x86", "nox", "andy")
+    /**
+     * What Android's own SELinux rules keep every app from opening, with the first SDK version that
+     * does. Measured on Android 7 to 17. The Android systems that run inside an app have no SELinux
+     * of their own, so there both can be opened. Weak, because a phone maker may relax the rules.
+     */
+    val PROTECTED = mapOf("/" to 24, "/proc/version" to 28)
+
+    private val uidLine = Regex("""^Uid:\s+(\d+)""", RegexOption.MULTILINE)
+
+    /** Emulator hardware names (`Build.HARDWARE`, `ro.hardware`). "vkhw" is VMOS+. */
+    private val emulatorHardware = listOf("goldfish", "ranchu", "vbox86", "ttvm_x86", "nox", "andy", "vkhw")
 
     /** Emulator vendors that name themselves in the build identity. */
     private val vendorTokens = listOf("genymotion", "bluestacks", "microvirt", "ldplayer", "androvm")
@@ -145,6 +177,24 @@ internal object EmulatorRules {
         e.installedPackages.sorted().forEach { strong += "emulator app $it" }
         val goldfishSensors = e.sensorNames.orEmpty().count { it.norm().contains("goldfish") }
         if (goldfishSensors > 0) strong += "$goldfishSensors emulated Goldfish sensors"
+        val virtualMachineApp = e.environment["VMPKG"]
+        if (!virtualMachineApp.isNullOrBlank() && !e.environment["VMID"].isNullOrBlank()) {
+            strong += "runs inside the virtual machine app $virtualMachineApp"
+        }
+        // An Android system inside an app gives its apps user ids of its own, but for the kernel
+        // they all run as that app. Everywhere else the two are the same.
+        val kernelUid = e.threadStatus?.let { uidLine.find(it) }?.groupValues?.get(1)?.toIntOrNull()
+        if (e.uid != null && kernelUid != null && e.uid != kernelUid) {
+            strong += "user id ${e.uid} is $kernelUid outside a virtual machine app"
+        }
+        // Linux links /proc/self to the process. VMOS+ and VPhoneOS answer in place of the kernel and
+        // link it to the thread that asks.
+        val self = e.procSelf?.trim()?.toIntOrNull()
+        if (e.processId != null && self != null && e.processId != self) {
+            strong += "/proc/self is $self in process ${e.processId}"
+        }
+        // The files of such a system are data of the app that runs it.
+        if (e.systemLabel?.contains(":app_data_file:") == true) strong += "/system belongs to an app"
 
         // ---- weak ----
         if (fingerprint.startsWith("generic") || fingerprint.startsWith("unknown")) {
@@ -164,10 +214,15 @@ internal object EmulatorRules {
         if (e.board.norm() == "goldfish" || e.board.norm().startsWith("goldfish_")) weak += "goldfish board"
         // Some custom ROMs set this one to toggle the navigation bar.
         if (!props["qemu.hw.mainkeys"].isNullOrEmpty()) weak += "qemu.hw.mainkeys set"
-        // Weak, because both come from the files of Virtual Master and not yet from an app inside it.
+        // Weak, because a name alone proves little. Its strong signs are above.
         if (!props[VIRTUAL_MASTER_PROPERTY].isNullOrEmpty()) weak += "Virtual Master property $VIRTUAL_MASTER_PROPERTY"
         // Its default identity: a Pixel 4 is "flame", "marlin" is the Pixel XL.
         if (model == "pixel 4" && device == "marlin") weak += "model ${e.model} on device ${e.device}"
+        // With SELinux switched to permissive, which custom ROMs do, a real phone opens them too.
+        if (e.selinuxEnforce?.trim() != "0") {
+            PROTECTED.filter { (path, sdk) -> path in e.openPaths && e.sdkInt >= sdk }
+                .keys.forEach { weak += "opens $it despite the app sandbox" }
+        }
         if (e.sensorNames != null && e.sensorNames.isEmpty()) weak += "no sensors"
         if (e.networkOperatorName?.norm() == "android") weak += "network operator \"Android\""
 

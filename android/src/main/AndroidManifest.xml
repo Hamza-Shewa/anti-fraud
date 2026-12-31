@@ -49,6 +49,7 @@
         <package android:name="com.example.vcam" />
         <package android:name="com.excelliance.dualaid" />
         <package android:name="com.excelliance.multiaccount" />
+        <package android:name="com.f1player" />
         <package android:name="com.fakecamera.android" />
         <package android:name="com.fakegps.mock" />
         <package android:name="com.fly.gps" />
@@ -119,11 +120,16 @@
         <package android:name="com.virtualcam.fakecamera" />
         <package android:name="com.virtualcamera" />
         <package android:name="com.vmos.glb" />
+        <package android:name="com.vmos.google" />
         <package android:name="com.vmos.pro" />
+        <package android:name="com.vmos.virtual" />
         <package android:name="com.vphone.launcher" />
+        <package android:name="com.vphonegaga.titan" />
         <package android:name="com.wangyiheng.vcamsx" />
+        <package android:name="com.x8zs.sandbox" />
         <package android:name="com.xiaofeng.virtualcamera" />
         <package android:name="com.yellowes.su" />
+        <package android:name="com.yoyo.snake.rush" />
         <package android:name="com.zhiqupk.root.global" />
         <package android:name="com.zoho.assist.agent" />
         <package android:name="com.zoho.assist.customer" />
@@ -139,6 +145,7 @@
         <package android:name="io.github.huskydg.magisk" />
         <package android:name="io.github.lsposed.manager" />
         <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="io.twoyi" />
         <package android:name="io.va.exposed" />
         <package android:name="me.bmax.apatch" />
         <package android:name="me.weishu.exp" />
