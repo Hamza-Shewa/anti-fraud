@@ -1,6 +1,8 @@
 // Usage 1: call scan() yourself and decide what to do with the result.
 //
 // Run with: flutter run -t lib/scan_example.dart
+// material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
 

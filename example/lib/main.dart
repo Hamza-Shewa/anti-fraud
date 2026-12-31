@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+// material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
 
