@@ -642,7 +642,7 @@ The table covers Android and iOS. For macOS, Windows, Linux and the web see
 | `proxy` | yes | yes | Per-network proxy, PAC file, JVM proxy properties |
 | `mockLocation` | yes | iOS 15+ | `Location.isMock` of a fix from the last 2 minutes, the app selected as mock location app in the developer options, known mock apps (`installedApps`). iOS: `isSimulatedBySoftware` |
 | `virtualCamera` | partial | iOS 17+ | External cameras, known virtual-camera apps (`installedApps`) |
-| `emulator` | yes | yes | Android needs one strong indicator (`ro.kernel.qemu` or `ro.boot.qemu`, goldfish, ranchu or vbox86 hardware, qemu and vendor files, Genymotion, BlueStacks, Nox, LDPlayer or MEmu builds and apps, Goldfish sensors) or two weak ones (generic fingerprint, SDK model or product, no sensors, operator "Android"), so real devices are not reported. iOS: Simulator build, `SIMULATOR_*` environment, host CPU as hardware model |
+| `emulator` | yes | yes | Android needs one strong indicator (`ro.kernel.qemu` or `ro.boot.qemu`, goldfish, ranchu or vbox86 hardware, qemu and vendor files, Genymotion, BlueStacks, Nox, LDPlayer or MEmu builds and apps, Goldfish sensors) or two weak ones (generic fingerprint, SDK model or product, no sensors, operator "Android", the host property or the contradicting default identity of Virtual Master), so real devices are not reported. iOS: Simulator build, `SIMULATOR_*` environment, host CPU as hardware model |
 | `rooted` | yes | yes | Android needs one strong indicator (`su`, `magisk` or `daemonsu` in `PATH` and the usual directories, a root manager or root-hiding app such as Magisk, KernelSU, APatch, SuperSU or RootCloak, root tool files, a writable `/system`, `/vendor` or `/product`, `adbd` running as root, `ro.secure=0`, permissive SELinux, Magisk, KernelSU or APatch mounts) or two weak ones (a debug build of the system and an unlocked bootloader). iOS: jailbreak files from Cydia, Sileo, Zebra, Filza and others (rootless `/var/jb` and `/var/binpack` too), a successful write outside the sandbox, injected tweak libraries (Substrate, Substitute, libhooker, ElleKit), `DYLD_INSERT_LIBRARIES`. The Simulator is reported by `emulator` |
 | `hooked` | yes | yes | Instrumentation in the app process. Android: Frida, Xposed, LSPosed, EdXposed, Substrate or Riru and Zygisk libraries in `/proc/self/maps`, Frida threads, `XposedBridge` classes, hooking managers and files, framework frames in the plugin's own call stack, and Frida's default port when one of these is found too. iOS: injected Frida, Substrate, Substitute, libhooker and ElleKit libraries, hooking classes, `DYLD_INSERT_LIBRARIES`, and the Frida port when one of these is found too |
 | `debugger` | yes | yes | A Java debugger or `TracerPid` on Android, `P_TRACED` on iOS |
@@ -654,7 +654,7 @@ The table covers Android and iOS. For macOS, Windows, Linux and the web see
 | `signatureMismatch` | yes | with `expectedTeamIds` | Android: signing certificate SHA-256 against `expectedSignatureSha256`. iOS: the team ID in the app's keychain access group against `expectedTeamIds`, and an App Store build whose binary is no longer encrypted (a dumped copy) |
 | `accessibilityAbuse` | yes | no | Non-system services that can read window content |
 | `remoteControlApp` | yes | no | AnyDesk, TeamViewer, RustDesk and similar apps installed |
-| `clonedApp` | yes | no | Unexpected data directory or process name, known cloner apps |
+| `clonedApp` | yes | no | Unexpected data directory or process name, known cloner and virtual space apps, also when your app does not run inside them |
 | `userCertificates` | yes | no | User-installed CA certificates |
 | `sideloaded` | no | yes | An embedded provisioning profile |
 | `automation` | yes | no | The monkey tester, test harness mode, a connected UiAutomation (UI Automator, Appium) and installed automation helpers (`installedApps`) |
@@ -710,6 +710,13 @@ Nothing there can be attested, and `verify()` is not available.
 The lists of known apps (mock location, remote control, cloners, root
 managers, hooking apps, automation tools) need updates as new tools appear. Location and camera
 spoofing done through hooks is invisible to these checks.
+
+Apps such as Virtual Master run a whole Android system inside an app. That
+system has its own settings, so an app inside it cannot see that the phone is
+rooted or has developer options on, and with the root switches off it is
+correctly reported as not rooted. Look at `emulator` for these. All of this
+was read from the files of Virtual Master 3.2.91 (Android 12.1) and has not
+been confirmed by an app running inside it.
 
 Android keeps the last fix of every location provider, so only fixes younger
 than two minutes count (a running mock app injects one about every second),

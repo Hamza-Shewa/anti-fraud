@@ -35,6 +35,12 @@ internal data class EmulatorEvidence(
 internal object EmulatorRules {
     const val WEAK_THRESHOLD = 2
 
+    /**
+     * Set by Virtual Master, which runs a whole Android system inside an app. It is the only
+     * `ro.vm.host.*` property read here: the others hold the phone's IP, MAC and Wi-Fi name.
+     */
+    private const val VIRTUAL_MASTER_PROPERTY = "ro.vm.host.build.version.sdk"
+
     val PROPERTIES = listOf(
         "ro.kernel.qemu",
         "ro.boot.qemu",
@@ -50,7 +56,8 @@ internal object EmulatorRules {
         "qemu.sf.fake_camera",
         "ro.bluestacks.version",
         "ro.noxpatch",
-        "ro.memu.version"
+        "ro.memu.version",
+        VIRTUAL_MASTER_PROPERTY
     )
 
     /** Files only present on emulators, with the product they belong to. */
@@ -157,6 +164,10 @@ internal object EmulatorRules {
         if (e.board.norm() == "goldfish" || e.board.norm().startsWith("goldfish_")) weak += "goldfish board"
         // Some custom ROMs set this one to toggle the navigation bar.
         if (!props["qemu.hw.mainkeys"].isNullOrEmpty()) weak += "qemu.hw.mainkeys set"
+        // Weak, because both come from the files of Virtual Master and not yet from an app inside it.
+        if (!props[VIRTUAL_MASTER_PROPERTY].isNullOrEmpty()) weak += "Virtual Master property $VIRTUAL_MASTER_PROPERTY"
+        // Its default identity: a Pixel 4 is "flame", "marlin" is the Pixel XL.
+        if (model == "pixel 4" && device == "marlin") weak += "model ${e.model} on device ${e.device}"
         if (e.sensorNames != null && e.sensorNames.isEmpty()) weak += "no sensors"
         if (e.networkOperatorName?.norm() == "android") weak += "network operator \"Android\""
 

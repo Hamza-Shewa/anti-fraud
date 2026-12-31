@@ -1,3 +1,12 @@
+## Unreleased
+
+* Android: recognise Virtual Master, an app that runs a whole Android system.
+  `clonedApp` reports it when it is installed on the phone. Inside it,
+  `emulator` looks for a property that it sets and for its default identity, a
+  Pixel 4 that claims to be a Pixel XL. Each counts as weak evidence, so one
+  alone is not reported. They come from the files of version 3.2.91 and are not
+  confirmed on a running one yet.
+
 ## 0.5.0
 
 * Android: tell the user when another app's window covers yours.
