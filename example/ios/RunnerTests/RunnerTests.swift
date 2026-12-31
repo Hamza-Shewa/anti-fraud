@@ -5,11 +5,11 @@ import XCTest
 // If your plugin has been explicitly set to "type: .dynamic" in the Package.swift,
 // you will need to add your plugin as a dependency of RunnerTests within Xcode.
 
-@testable import flutter_anti_virtuals
+@testable import anti_fraud
 
 class RunnerTests: XCTestCase {
   private func call(_ method: String, _ arguments: Any? = nil) -> Any? {
-    let plugin = FlutterAntiVirtualsPlugin()
+    let plugin = AntiFraudPlugin()
     let done = expectation(description: "\(method) answers")
     var answer: Any?
     plugin.handle(FlutterMethodCall(methodName: method, arguments: arguments)) { result in
@@ -86,10 +86,37 @@ class RunnerTests: XCTestCase {
     try XCTSkipIf(first.error != nil, "no Keychain access in this test host")
     XCTAssertFalse(first.detected)
     // What a restore onto another device looks like: the data arrives, the Keychain item not.
-    KeychainItem(account: "dev.shewa.flutter_anti_virtuals.binding").delete()
+    KeychainItem(account: "dev.shewa.anti_fraud.binding").delete()
     XCTAssertTrue(DeviceBinding.detection().detected)
     XCTAssertEqual(call("rebindDevice") as? Bool, true)
     XCTAssertFalse(DeviceBinding.detection().detected)
+  }
+
+  func testDataOfFlutterAntiVirtualsStartsFresh() throws {
+    try XCTSkipIf(
+      DeviceBinding.detection().error != nil, "no Keychain access in this test host")
+    let defaults = UserDefaults.standard
+    let oldKey = "dev.shewa.flutter_anti_virtuals.bindingId"
+    // What an app that used flutter_anti_virtuals has at its first scan.
+    KeychainItem(account: "dev.shewa.anti_fraud.binding").delete()
+    defaults.removeObject(forKey: "dev.shewa.anti_fraud.bindingId")
+    defaults.set("7f3a", forKey: oldKey)
+    defer { defaults.removeObject(forKey: oldKey) }
+
+    XCTAssertFalse(DeviceBinding.detection().detected)
+    let id = defaults.string(forKey: "dev.shewa.anti_fraud.bindingId")
+    XCTAssertNotNil(id)
+    XCTAssertNotEqual(id, "7f3a")
+    XCTAssertFalse(DeviceBinding.detection().detected)
+    XCTAssertEqual(defaults.string(forKey: "dev.shewa.anti_fraud.bindingId"), id)
+  }
+
+  func testTheAppAttestKeyIdIsKeptInTheKeychain() throws {
+    let item = KeychainItem(account: "dev.shewa.anti_fraud.appAttestKeyId")
+    try XCTSkipUnless(item.save("key-1"), "no Keychain access in this test host")
+    XCTAssertEqual(AppAttestKeyStore.load(), "key-1")
+    AppAttestKeyStore.delete()
+    XCTAssertNil(AppAttestKeyStore.load())
   }
 
   func testSignPayloadReturnsAKeyAndSignature() {

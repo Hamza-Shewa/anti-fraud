@@ -13,8 +13,8 @@
 #
 # Written for the bash 3.2 that macOS ships, which has no `timeout`.
 
-android_app=dev.shewa.flutter_anti_virtuals_example
-ios_app=dev.shewa.flutterAntiVirtualsExample
+android_app=dev.shewa.anti_fraud_example
+ios_app=dev.shewa.antiFraudExample
 udid=${SIMULATOR_UDID:-}
 limit=${INTEGRATION_TEST_LIMIT:-300}
 timed_out=124

@@ -1,4 +1,4 @@
-// Usage 3: AntiVirtualMonitor, the guard's logic without its widget. Use it
+// Usage 3: AntiFraudMonitor, the guard's logic without its widget. Use it
 // from a state management layer (Bloc, Riverpod, a service) or to gate one
 // action instead of a whole screen.
 //
@@ -6,7 +6,7 @@
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 
 void main() => runApp(const MonitorExampleApp());
 
@@ -19,10 +19,10 @@ class MonitorExampleApp extends StatefulWidget {
 
 class _MonitorExampleAppState extends State<MonitorExampleApp> {
   // Rescans on resume and on network changes, like the guard.
-  final _monitor = AntiVirtualMonitor(
+  final _monitor = AntiFraudMonitor(
     blockOn: {
-      ...AntiVirtualMonitor.defaultBlockingSignals,
-      AntiVirtualSignal.rooted,
+      ...AntiFraudMonitor.defaultBlockingSignals,
+      AntiFraudSignal.rooted,
     },
     onError: (error, stackTrace) => debugPrint('scan failed: $error'),
   );
@@ -45,7 +45,7 @@ class _MonitorExampleAppState extends State<MonitorExampleApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       home: Scaffold(
-        appBar: AppBar(title: const Text('AntiVirtualMonitor example')),
+        appBar: AppBar(title: const Text('AntiFraudMonitor example')),
         body: Center(
           child: ValueListenableBuilder<GuardState>(
             valueListenable: _monitor,

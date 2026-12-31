@@ -11,7 +11,7 @@ final class DesktopVpnCheck implements SignalCheck {
   final DesktopEnvironment _system;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.vpn;
+  AntiFraudSignal get signal => AntiFraudSignal.vpn;
 
   @override
   Future<SignalResult> run(ScanOptions options) async {
@@ -34,7 +34,7 @@ final class DesktopProxyCheck implements SignalCheck {
   final DesktopEnvironment _system;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.proxy;
+  AntiFraudSignal get signal => AntiFraudSignal.proxy;
 
   @override
   Future<SignalResult> run(ScanOptions options) async => resultOf([
@@ -67,7 +67,7 @@ final class DesktopDebuggerCheck implements SignalCheck {
   final DesktopEnvironment _system;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.debugger;
+  AntiFraudSignal get signal => AntiFraudSignal.debugger;
 
   @override
   Future<SignalResult> run(ScanOptions options) async => switch (_system.os) {
@@ -94,7 +94,7 @@ final class DesktopVirtualMachineCheck implements SignalCheck {
   final DesktopEnvironment _system;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.emulator;
+  AntiFraudSignal get signal => AntiFraudSignal.emulator;
 
   @override
   Future<SignalResult> run(ScanOptions options) async => switch (_system.os) {

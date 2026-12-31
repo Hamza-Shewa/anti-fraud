@@ -1,4 +1,4 @@
-import '../../../flutter_anti_virtuals_platform_interface.dart';
+import '../../../anti_fraud_platform_interface.dart';
 import '../../report.dart';
 import '../../scan_options.dart';
 import '../checks/clock_check.dart';
@@ -12,9 +12,9 @@ import 'io_desktop_environment.dart';
 /// Dart: `vpn`, `proxy`, `debugger`, `emulator` (a virtual machine) and
 /// `clockTampering` against a trusted time. Every other signal is
 /// unsupported, and signing, attestation and screen protection behave as in
-/// [FlutterAntiVirtualsUnsupported].
-class FlutterAntiVirtualsDesktop extends FlutterAntiVirtualsUnsupported {
-  FlutterAntiVirtualsDesktop({DesktopEnvironment? system})
+/// [AntiFraudUnsupported].
+class AntiFraudDesktop extends AntiFraudUnsupported {
+  AntiFraudDesktop({DesktopEnvironment? system})
     : _runner = CheckRunner([
         ...desktopChecks(system ?? IoDesktopEnvironment()),
         ClockCheck(),
@@ -22,11 +22,11 @@ class FlutterAntiVirtualsDesktop extends FlutterAntiVirtualsUnsupported {
 
   /// Registers this implementation. Called by Flutter's plugin registrant.
   static void registerWith() {
-    FlutterAntiVirtualsPlatform.instance = FlutterAntiVirtualsDesktop();
+    AntiFraudPlatform.instance = AntiFraudDesktop();
   }
 
   final CheckRunner _runner;
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) => _runner.scan(options);
+  Future<AntiFraudReport> scan(ScanOptions options) => _runner.scan(options);
 }

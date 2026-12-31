@@ -1,0 +1,119 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' show Rect;
+
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+import 'anti_fraud_method_channel.dart';
+import 'src/attestation.dart';
+import 'src/guard/privacy_cover.dart'
+    show PrivacyCoverPicture, PrivacyCoverReason;
+import 'src/report.dart';
+import 'src/scan_options.dart';
+import 'src/screen_protection.dart';
+import 'src/signed_report.dart';
+
+export 'src/deprecated_names.dart' show FlutterAntiVirtualsPlatform;
+
+abstract class AntiFraudPlatform extends PlatformInterface {
+  AntiFraudPlatform() : super(token: _token);
+
+  static final Object _token = Object();
+
+  static AntiFraudPlatform _instance = MethodChannelAntiFraud();
+
+  static AntiFraudPlatform get instance => _instance;
+
+  static set instance(AntiFraudPlatform instance) {
+    PlatformInterface.verifyToken(instance, _token);
+    _instance = instance;
+  }
+
+  Future<AntiFraudReport> scan(ScanOptions options) {
+    throw UnimplementedError('scan() has not been implemented.');
+  }
+
+  /// Applies [options] to the app's window, or removes the protections when it
+  /// is null. Returns false when nothing could be applied yet (Android without
+  /// a resumed activity; it is applied as soon as one is attached) or when the
+  /// platform has no such protection.
+  Future<bool> setScreenProtection(ScreenProtectionOptions? options) async =>
+      false;
+
+  /// Signs [payload] (UTF-8) with a key created on the device for this one
+  /// request. On Android the key carries a hardware attestation whose
+  /// challenge is the SHA-256 of [nonce] where the device supports it.
+  Future<DeviceSignature> signPayload(String nonce, String payload) {
+    throw UnimplementedError('signPayload() has not been implemented.');
+  }
+
+  /// Asks Play Integrity (Android) or App Attest (iOS) for a token bound to
+  /// [payload]: the nonce or client data hash is the SHA-256 of its UTF-8
+  /// bytes. Fails when the service is unavailable on this device.
+  Future<PlatformAttestation> requestAttestation(
+    String payload,
+    AttestationOptions options,
+  ) {
+    throw UnimplementedError('requestAttestation() has not been implemented.');
+  }
+
+  /// Prepares Play Integrity standard requests for [cloudProjectNumber] so a
+  /// later [requestAttestation] is fast. Returns false where there is no Play
+  /// Integrity.
+  Future<bool> preparePlayIntegrity(int cloudProjectNumber) async => false;
+
+  /// Emits whenever the network setup changes in a way that can turn a VPN or
+  /// proxy on or off. Platforms without live monitoring never emit.
+  Stream<void> get environmentChanges => const Stream<void>.empty();
+
+  /// Emits after the user takes a screenshot. Platforms that cannot tell never
+  /// emit.
+  Stream<void> get screenshots => const Stream<void>.empty();
+
+  /// Emits true when a touch shows that another app's window covers this app,
+  /// and false when a later touch shows that it is gone. Platforms that cannot
+  /// tell never emit.
+  Stream<bool> get overlayChanges => const Stream<bool>.empty();
+
+  /// Emits why the app should hide its content, and null once it is in use
+  /// again. Platforms that cannot tell never emit.
+  Stream<PrivacyCoverReason?> get coverRequests =>
+      const Stream<PrivacyCoverReason?>.empty();
+
+  /// Registers the cover [id], or changes its [picture] or its [place] in the
+  /// Flutter view (in physical pixels). The system side puts the picture up by
+  /// itself when the app leaves the screen, faster than a frame can be drawn.
+  /// Does nothing where that is not needed.
+  Future<void> setRecentsCover(
+    int id, {
+    PrivacyCoverPicture? picture,
+    Rect? place,
+  }) async {}
+
+  /// Removes the cover [id] and leaves the others in place.
+  Future<void> removeRecentsCover(int id) async {}
+
+  /// Opens the system settings where apps lose the right to display over other
+  /// apps. Returns false where there is no such screen.
+  Future<bool> openOverlaySettings() async => false;
+
+  /// Keeps the Back button away from the app while [hold] is true, so that it
+  /// does not leave a page under an overlay prompt. Does nothing on platforms
+  /// without overlay detection.
+  Future<void> holdBackButton(bool hold) async {}
+
+  /// The app's own launcher icon as an encoded image, or null where it is not
+  /// available.
+  Future<Uint8List?> appIcon() async => null;
+
+  /// Ties the app's data to this device again, so `appDataMigrated` reads
+  /// clean until the data moves again. Returns false where there is no such
+  /// check.
+  Future<bool> rebindDevice() async => false;
+
+  /// Shows a Play Integrity remediation dialog for the most recent token
+  /// response of this app session (Android).
+  Future<PlayIntegrityDialogResult> showPlayIntegrityDialog(
+    PlayIntegrityDialog dialog,
+  ) async => PlayIntegrityDialogResult.unavailable;
+}

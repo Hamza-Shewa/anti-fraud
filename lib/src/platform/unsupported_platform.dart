@@ -1,4 +1,4 @@
-import '../../flutter_anti_virtuals_platform_interface.dart';
+import '../../anti_fraud_platform_interface.dart';
 import '../attestation.dart';
 import '../report.dart';
 import '../scan_options.dart';
@@ -6,24 +6,23 @@ import '../signal.dart';
 import '../signed_report.dart';
 
 /// The implementation for platforms without native checks: macOS, Windows,
-/// Linux and, through [FlutterAntiVirtualsWeb], the web.
+/// Linux and, through [AntiFraudWeb], the web.
 ///
 /// Every requested check comes back unsupported, screen protection does
 /// nothing, there are no live environment changes, and signing or
 /// attestation throws [UnsupportedError]. A multi-platform app can call the
 /// same code everywhere instead of catching `MissingPluginException`.
-class FlutterAntiVirtualsUnsupported extends FlutterAntiVirtualsPlatform {
+class AntiFraudUnsupported extends AntiFraudPlatform {
   /// Registers this implementation. Called by Flutter's plugin registrant.
   static void registerWith() {
-    FlutterAntiVirtualsPlatform.instance = FlutterAntiVirtualsUnsupported();
+    AntiFraudPlatform.instance = AntiFraudUnsupported();
   }
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async =>
-      AntiVirtualReport({
-        for (final signal in options.enabledSignals)
-          signal: const SignalResult.unsupported(),
-      });
+  Future<AntiFraudReport> scan(ScanOptions options) async => AntiFraudReport({
+    for (final signal in options.enabledSignals)
+      signal: const SignalResult.unsupported(),
+  });
 
   @override
   Future<DeviceSignature> signPayload(String nonce, String payload) =>

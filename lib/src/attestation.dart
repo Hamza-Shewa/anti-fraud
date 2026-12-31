@@ -21,14 +21,14 @@ enum PlayIntegrityRequest {
   classic,
 
   /// A request through a token provider that Play prepares ahead of time
-  /// (see [FlutterAntiVirtuals.preparePlayIntegrity]). Once prepared it is
+  /// (see [AntiFraud.preparePlayIntegrity]). Once prepared it is
   /// fast and has a much higher quota. Its token carries the binding as
   /// `requestDetails.requestHash`. Needs
   /// [AttestationOptions.cloudProjectNumber].
   standard,
 }
 
-/// Configures the platform attestation that [FlutterAntiVirtuals.verify] can
+/// Configures the platform attestation that [AntiFraud.verify] can
 /// request on top of the device-signed scan.
 class AttestationOptions {
   const AttestationOptions({
@@ -148,7 +148,7 @@ class PlatformAttestation {
 
 /// A Play Integrity remediation dialog: Google Play's own screen that asks the
 /// user to fix what made a verdict fail. Show one with
-/// [FlutterAntiVirtuals.showPlayIntegrityDialog] when your backend reports
+/// [AntiFraud.showPlayIntegrityDialog] when your backend reports
 /// that the verdict calls for it.
 enum PlayIntegrityDialog {
   /// The app was not installed or bought from Google Play

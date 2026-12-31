@@ -1,7 +1,7 @@
 import '../report.dart';
 import '../signal.dart';
 
-/// What an [AntiVirtualMonitor] has decided about the device.
+/// What an [AntiFraudMonitor] has decided about the device.
 ///
 /// Switch over it to build a screen or to gate an action:
 ///
@@ -16,7 +16,7 @@ sealed class GuardState {
   const GuardState();
 
   /// The last successful scan, or null when none has finished yet.
-  AntiVirtualReport? get report;
+  AntiFraudReport? get report;
 
   /// The error of the last scan when it failed, otherwise null. A failed
   /// rescan keeps [report] from the scan before it.
@@ -30,7 +30,7 @@ final class GuardScanning extends GuardState {
   const GuardScanning();
 
   @override
-  AntiVirtualReport? get report => null;
+  AntiFraudReport? get report => null;
 
   @override
   Object? get error => null;
@@ -40,12 +40,12 @@ final class GuardScanning extends GuardState {
 }
 
 /// Nothing that blocks was found, or the scan failed and the monitor fails
-/// open (see [AntiVirtualMonitor.failClosed]).
+/// open (see [AntiFraudMonitor.failClosed]).
 final class GuardAllowed extends GuardState {
   const GuardAllowed({this.report, this.error});
 
   @override
-  final AntiVirtualReport? report;
+  final AntiFraudReport? report;
 
   @override
   final Object? error;
@@ -61,18 +61,18 @@ final class GuardAllowed extends GuardState {
 final class GuardBlocked extends GuardState {
   const GuardBlocked({required this.matches, this.report, this.error});
 
-  /// The blocking detections in [AntiVirtualSignal] order, for example
+  /// The blocking detections in [AntiFraudSignal] order, for example
   /// `[vpn, mockLocation]`. Empty when the block is [unverified].
-  final List<AntiVirtualSignal> matches;
+  final List<AntiFraudSignal> matches;
 
   @override
-  final AntiVirtualReport? report;
+  final AntiFraudReport? report;
 
   @override
   final Object? error;
 
   /// Blocked because a scan or a blocking check failed with
-  /// [AntiVirtualMonitor.failClosed] on, not because something was detected.
+  /// [AntiFraudMonitor.failClosed] on, not because something was detected.
   bool get unverified => matches.isEmpty;
 
   @override

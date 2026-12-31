@@ -1,5 +1,5 @@
-group = "dev.shewa.flutter_anti_virtuals"
-version = "0.5.0"
+group = "dev.shewa.anti_fraud"
+version = "0.6.0"
 
 buildscript {
     val kotlinVersion = "2.4.0"
@@ -26,7 +26,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.shewa.flutter_anti_virtuals"
+    namespace = "dev.shewa.anti_fraud"
 
     compileSdk = 36
 

@@ -7,16 +7,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OpacityLayer;
 import 'package:flutter/services.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_method_channel.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
-import 'package:flutter_anti_virtuals/src/guard/privacy_cover.dart'
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_method_channel.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
+import 'package:anti_fraud/src/guard/privacy_cover.dart'
     show PrivacyCoverPicture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-class _FakePlatform extends FlutterAntiVirtualsPlatform
-    with MockPlatformInterfaceMixin {
+class _FakePlatform extends AntiFraudPlatform with MockPlatformInterfaceMixin {
   final requests = StreamController<PrivacyCoverReason?>.broadcast(sync: true);
   // What the native side has, by cover.
   final covers = <int, ({PrivacyCoverPicture? picture, Rect? place})>{};
@@ -44,14 +43,13 @@ class _FakePlatform extends FlutterAntiVirtualsPlatform
   Future<Uint8List?> appIcon() async => icon;
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async =>
-      AntiVirtualReport({
-        for (final s in options.enabledSignals)
-          s: const SignalResult(detected: false),
-      });
+  Future<AntiFraudReport> scan(ScanOptions options) async => AntiFraudReport({
+    for (final s in options.enabledSignals)
+      s: const SignalResult(detected: false),
+  });
 }
 
-class _SilentPlatform extends FlutterAntiVirtualsPlatform
+class _SilentPlatform extends AntiFraudPlatform
     with MockPlatformInterfaceMixin {}
 
 // A 1x1 PNG.
@@ -62,15 +60,15 @@ final _png = base64Decode(
 
 void main() {
   late _FakePlatform platform;
-  late FlutterAntiVirtualsPlatform original;
+  late AntiFraudPlatform original;
 
   setUp(() {
-    original = FlutterAntiVirtualsPlatform.instance;
+    original = AntiFraudPlatform.instance;
     platform = _FakePlatform();
-    FlutterAntiVirtualsPlatform.instance = platform;
+    AntiFraudPlatform.instance = platform;
   });
 
-  tearDown(() => FlutterAntiVirtualsPlatform.instance = original);
+  tearDown(() => AntiFraudPlatform.instance = original);
 
   const recents = PrivacyCoverReason.recents;
   const panel = PrivacyCoverReason.systemPanel;
@@ -468,21 +466,21 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
-  group('AntiVirtualGuard', () {
-    Future<void> guard(WidgetTester tester, AntiVirtualGuard guard) async {
+  group('AntiFraudGuard', () {
+    Future<void> guard(WidgetTester tester, AntiFraudGuard guard) async {
       await pump(tester, guard);
       await tester.pump();
     }
 
     testWidgets('does not cover by default', (tester) async {
-      await guard(tester, const AntiVirtualGuard(child: SizedBox()));
+      await guard(tester, const AntiFraudGuard(child: SizedBox()));
       expect(platform.requests.hasListener, isFalse);
     });
 
     testWidgets('coverInRecents covers the recents list only', (tester) async {
       await guard(
         tester,
-        const AntiVirtualGuard(coverInRecents: true, child: SizedBox()),
+        const AntiFraudGuard(coverInRecents: true, child: SizedBox()),
       );
       await request(tester, panel);
       expect(covered(tester), isFalse);
@@ -493,7 +491,7 @@ void main() {
     testWidgets('coverUnderSystemPanel uses the builder too', (tester) async {
       await guard(
         tester,
-        AntiVirtualGuard(
+        AntiFraudGuard(
           coverUnderSystemPanel: true,
           privacyCoverBuilder: (_, reason) => Text('mine: ${reason.name}'),
           child: const SizedBox(),
@@ -507,7 +505,7 @@ void main() {
       final errors = <Object>[];
       await guard(
         tester,
-        AntiVirtualGuard(
+        AntiFraudGuard(
           coverInRecents: true,
           onError: (error, _) => errors.add(error),
           child: const SizedBox(),
@@ -519,7 +517,7 @@ void main() {
   });
 
   group('requests from the device', () {
-    const events = EventChannel('flutter_anti_virtuals/leaving');
+    const events = EventChannel('anti_fraud/leaving');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -540,9 +538,7 @@ void main() {
         ),
       );
       final seen = <PrivacyCoverReason?>[];
-      final sub = MethodChannelFlutterAntiVirtuals().coverRequests.listen(
-        seen.add,
-      );
+      final sub = MethodChannelAntiFraud().coverRequests.listen(seen.add);
       await Future<void>.delayed(Duration.zero);
       ['panel', null, 'recents', null].forEach(sink.success);
       await Future<void>.delayed(Duration.zero);
@@ -553,9 +549,7 @@ void main() {
     testWidgets('iOS covers as soon as the app is inactive', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       final seen = <PrivacyCoverReason?>[];
-      final sub = MethodChannelFlutterAntiVirtuals().coverRequests.listen(
-        seen.add,
-      );
+      final sub = MethodChannelAntiFraud().coverRequests.listen(seen.add);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       seen.clear();
@@ -574,7 +568,7 @@ void main() {
     });
 
     test('the picture goes to Android only, and covers every edge', () async {
-      const channel = MethodChannel('flutter_anti_virtuals');
+      const channel = MethodChannel('anti_fraud');
       final calls = <MethodCall>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
@@ -587,7 +581,7 @@ void main() {
         height: 1,
       );
       const place = Rect.fromLTRB(0.6, 1.4, 1080.4, 2280.2);
-      final device = MethodChannelFlutterAntiVirtuals();
+      final device = MethodChannelAntiFraud();
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await device.setRecentsCover(3, picture: picture, place: place);
       await device.removeRecentsCover(3);
@@ -619,16 +613,13 @@ void main() {
 
     test('a missing native side is no error', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      await MethodChannelFlutterAntiVirtuals().setRecentsCover(1);
-      await MethodChannelFlutterAntiVirtuals().removeRecentsCover(1);
+      await MethodChannelAntiFraud().setRecentsCover(1);
+      await MethodChannelAntiFraud().removeRecentsCover(1);
     });
 
     test('other platforms never ask for a cover', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      expect(
-        await MethodChannelFlutterAntiVirtuals().coverRequests.isEmpty,
-        isTrue,
-      );
+      expect(await MethodChannelAntiFraud().coverRequests.isEmpty, isTrue);
       expect(await _SilentPlatform().coverRequests.isEmpty, isTrue);
     });
   });

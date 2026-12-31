@@ -1,5 +1,5 @@
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/src/platform/web/browser_checks.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/src/platform/web/browser_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeBrowser implements BrowserEnvironment {
@@ -37,7 +37,7 @@ void main() {
   test('the check answers the automation signal', () {
     expect(
       const BrowserAutomationCheck(_FakeBrowser()).signal,
-      AntiVirtualSignal.automation,
+      AntiFraudSignal.automation,
     );
   });
 }

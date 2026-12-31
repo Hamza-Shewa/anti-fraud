@@ -1,1 +1,1 @@
-rootProject.name = "flutter_anti_virtuals"
+rootProject.name = "anti_fraud"

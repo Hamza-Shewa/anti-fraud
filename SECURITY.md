@@ -1,7 +1,7 @@
 # Security policy
 
-This repository holds two packages: the `flutter_anti_virtuals` plugin and the
-`anti_virtuals_verifier` server package. Both are covered.
+This repository holds two packages: the `anti_fraud` plugin and the
+`anti_fraud_verifier` server package. Both are covered.
 
 ## Reporting a vulnerability
 
@@ -14,7 +14,7 @@ reproduce it. A failing test is the most useful form.
 
 ## What counts
 
-* A report that `anti_virtuals_verifier` accepts and should reject: a forged
+* A report that `anti_fraud_verifier` accepts and should reject: a forged
   or replayed report, a broken signature or attestation check.
 * A way to make `verify()` sign something the scan did not find.
 * A crash, hang or data leak in the plugin that a hostile device or app can

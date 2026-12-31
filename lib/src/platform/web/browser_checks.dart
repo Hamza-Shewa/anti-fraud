@@ -19,7 +19,7 @@ final class BrowserAutomationCheck implements SignalCheck {
   final BrowserEnvironment _browser;
 
   @override
-  AntiVirtualSignal get signal => AntiVirtualSignal.automation;
+  AntiFraudSignal get signal => AntiFraudSignal.automation;
 
   @override
   Future<SignalResult> run(ScanOptions options) async => resultOf([

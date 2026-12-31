@@ -1,11 +1,11 @@
-// Usage 2: wrap the app (or one screen) in AntiVirtualGuard and let it block.
+// Usage 2: wrap the app (or one screen) in AntiFraudGuard and let it block.
 //
 // Run with: flutter run -t lib/guard_example.dart
 import 'package:flutter/foundation.dart';
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 
 void main() => runApp(const GuardExampleApp());
 
@@ -15,23 +15,23 @@ class GuardExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AntiVirtualGuard example',
+      title: 'AntiFraudGuard example',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.deepOrange),
       // A. Around the whole app: nothing is built until the first scan is
       //    clean, and the app is covered again whenever a blocking signal
       //    shows up (a VPN switched on, a mock location app started, ...).
-      builder: (context, child) => AntiVirtualGuard(
+      builder: (context, child) => AntiFraudGuard(
         // Pass your release certificate's SHA-256 to also block a repackaged
         // app (it is skipped without it):
         // options: ScanOptions(expectedSignatureSha256: ['<sha256>']),
         // What blocks. Everything else only reaches onReport.
         blockOn: {
-          ...AntiVirtualGuard.defaultBlockingSignals,
+          ...AntiFraudGuard.defaultBlockingSignals,
           // Refuse emulators and rooted devices in release builds only, so
           // you can still develop on an emulator.
           if (kReleaseMode) ...{
-            AntiVirtualSignal.emulator,
-            AntiVirtualSignal.rooted,
+            AntiFraudSignal.emulator,
+            AntiFraudSignal.rooted,
           },
         },
         // Your own blocking screen instead of the built-in one. `matches` is
@@ -76,7 +76,7 @@ class _HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('AntiVirtualGuard example')),
+      appBar: AppBar(title: const Text('AntiFraudGuard example')),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -105,15 +105,15 @@ class _VaultPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AntiVirtualGuard(
+    return AntiFraudGuard(
       blockOn: {
-        ...AntiVirtualGuard.defaultBlockingSignals,
-        AntiVirtualSignal.screenCapture,
-        AntiVirtualSignal.hooked,
+        ...AntiFraudGuard.defaultBlockingSignals,
+        AntiFraudSignal.screenCapture,
+        AntiFraudSignal.hooked,
       },
       protectScreen: const ScreenProtectionOptions(),
       // Without this the built-in screen is used.
-      messages: AntiVirtualMessages.english,
+      messages: AntiFraudMessages.english,
       child: Scaffold(
         appBar: AppBar(title: const Text('Vault')),
         body: const Center(child: Text('Account number 1234 5678')),
@@ -125,7 +125,7 @@ class _VaultPage extends StatelessWidget {
 class _BlockedScreen extends StatelessWidget {
   const _BlockedScreen({required this.matches});
 
-  final List<AntiVirtualSignal> matches;
+  final List<AntiFraudSignal> matches;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +153,7 @@ class _BlockedScreen extends StatelessWidget {
               const SizedBox(height: 24),
               // Scans again through the guard above this screen.
               OutlinedButton(
-                onPressed: () => AntiVirtualGuard.rescan(context),
+                onPressed: () => AntiFraudGuard.rescan(context),
                 child: const Text('I switched it off'),
               ),
             ],

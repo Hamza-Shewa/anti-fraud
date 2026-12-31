@@ -73,7 +73,7 @@ class DeviceSignature {
 /// backend chose, signed by a key that was created on the device for this
 /// request.
 ///
-/// The client cannot be trusted with a plain [AntiVirtualReport], because
+/// The client cannot be trusted with a plain [AntiFraudReport], because
 /// whoever controls the device controls the app. A backend should check, in
 /// this order: the nonce is one it issued and has not seen before, the
 /// signature verifies over [payload] with [publicKey], and, on Android, the
@@ -101,7 +101,7 @@ class SignedReport {
     required String nonce,
     required DateTime issuedAt,
     required String platform,
-    required AntiVirtualReport report,
+    required AntiFraudReport report,
   }) {
     return jsonEncode(<String, Object?>{
       'v': 1,
@@ -109,7 +109,7 @@ class SignedReport {
       'issuedAt': issuedAt.toUtc().millisecondsSinceEpoch,
       'platform': platform,
       'signals': <String, Object?>{
-        for (final signal in AntiVirtualSignal.values)
+        for (final signal in AntiFraudSignal.values)
           if (report[signal] case final result?)
             signal.key: <String, Object?>{
               'detected': result.detected,
@@ -133,7 +133,7 @@ class SignedReport {
   final DeviceSignature signature;
 
   /// The scan the payload was built from, for local use.
-  final AntiVirtualReport report;
+  final AntiFraudReport report;
 
   /// Play Integrity token or App Attest object bound to [payload], when
   /// requested with `verify(attestation: ...)`.

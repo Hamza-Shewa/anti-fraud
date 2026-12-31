@@ -42,7 +42,7 @@ own classes. Keep the `build/symbols` directory to read crash stack traces.
 2. **Check at the moment of the action,** not only at startup. Call `verify()`
    right before the transfer, login or purchase.
 3. **Do not branch on one boolean.** Scatter checks, fail closed on a thrown
-   error (`AntiVirtualGuard(failClosed: true)` for blocking screens), and avoid
+   error (`AntiFraudGuard(failClosed: true)` for blocking screens), and avoid
    a single `if (report.isClean)` that a patch can flip.
 4. **Pin the signing certificate** with `expectedSignatureSha256` so a
    repackaged app is reported as `signatureMismatch`, and check it again on the

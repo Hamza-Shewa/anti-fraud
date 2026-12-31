@@ -1,22 +1,22 @@
 import 'dart:convert';
 
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals_platform_interface.dart';
+import 'package:anti_fraud/anti_fraud.dart';
+import 'package:anti_fraud/anti_fraud_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Platform extends FlutterAntiVirtualsPlatform {
+class _Platform extends AntiFraudPlatform {
   final List<(String, String)> signed = [];
   Object? signError;
 
   @override
-  Future<AntiVirtualReport> scan(ScanOptions options) async =>
-      const AntiVirtualReport({
-        AntiVirtualSignal.vpn: SignalResult(
+  Future<AntiFraudReport> scan(ScanOptions options) async =>
+      const AntiFraudReport({
+        AntiFraudSignal.vpn: SignalResult(
           detected: true,
           supported: true,
           details: ['tun0'],
         ),
-        AntiVirtualSignal.rooted: SignalResult.unsupported(),
+        AntiFraudSignal.rooted: SignalResult.unsupported(),
       });
 
   @override
@@ -40,12 +40,12 @@ void main() {
 
   setUp(() {
     platform = _Platform();
-    FlutterAntiVirtualsPlatform.instance = platform;
+    AntiFraudPlatform.instance = platform;
   });
 
   test('signs a payload that carries the nonce and the scan', () async {
     final before = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final signed = await FlutterAntiVirtuals.instance.verify(nonce: nonce);
+    final signed = await AntiFraud.instance.verify(nonce: nonce);
 
     expect(platform.signed, hasLength(1));
     expect(platform.signed.single.$1, nonce);
@@ -62,13 +62,11 @@ void main() {
     });
     // The localized and device-specific details are not part of the signature.
     expect(signed.payload, isNot(contains('tun0')));
-    expect(signed.report.isDetected(AntiVirtualSignal.vpn), isTrue);
+    expect(signed.report.isDetected(AntiFraudSignal.vpn), isTrue);
   });
 
   test('toJson is what a backend needs to verify it', () async {
-    final json = (await FlutterAntiVirtuals.instance.verify(
-      nonce: nonce,
-    )).toJson();
+    final json = (await AntiFraud.instance.verify(nonce: nonce)).toJson();
 
     expect(json['signature'], 'c2ln');
     expect(json['publicKey'], 'a2V5');
@@ -81,7 +79,7 @@ void main() {
 
   test('refuses a short nonce before scanning or signing', () {
     expect(
-      () => FlutterAntiVirtuals.instance.verify(nonce: 'short'),
+      () => AntiFraud.instance.verify(nonce: 'short'),
       throwsArgumentError,
     );
     expect(platform.signed, isEmpty);
@@ -89,10 +87,7 @@ void main() {
 
   test('a signing failure is an error, not an unsigned report', () {
     platform.signError = StateError('no key');
-    expect(
-      () => FlutterAntiVirtuals.instance.verify(nonce: nonce),
-      throwsStateError,
-    );
+    expect(() => AntiFraud.instance.verify(nonce: nonce), throwsStateError);
   });
 
   attestationTests();
@@ -137,11 +132,11 @@ void attestationTests() {
 
     setUp(() {
       platform = _AttestingPlatform();
-      FlutterAntiVirtualsPlatform.instance = platform;
+      AntiFraudPlatform.instance = platform;
     });
 
     test('is bound to the signed payload and sent with the report', () async {
-      final signed = await FlutterAntiVirtuals.instance.verify(
+      final signed = await AntiFraud.instance.verify(
         nonce: nonce,
         attestation: const AttestationOptions(cloudProjectNumber: 42),
       );
@@ -158,7 +153,7 @@ void attestationTests() {
     });
 
     test('is not requested unless asked for', () async {
-      final signed = await FlutterAntiVirtuals.instance.verify(nonce: nonce);
+      final signed = await AntiFraud.instance.verify(nonce: nonce);
       expect(platform.attested, isEmpty);
       expect(signed.attestation, isNull);
       expect(signed.toJson(), isNot(contains('attestation')));
@@ -167,7 +162,7 @@ void attestationTests() {
     test('a failed attestation throws instead of returning a report', () {
       platform.attestError = StateError('not supported');
       expect(
-        () => FlutterAntiVirtuals.instance.verify(
+        () => AntiFraud.instance.verify(
           nonce: nonce,
           attestation: const AttestationOptions(),
         ),

@@ -1,5 +1,17 @@
-## Unreleased
+## 0.6.0
 
+* The package is now called `anti_fraud`. Earlier versions were published as
+  `flutter_anti_virtuals`. `FlutterAntiVirtuals` is now `AntiFraud`
+  and every `AntiVirtual…` name is `AntiFraud…`. The old class names still work,
+  are marked as deprecated and will be removed in 1.0.0. See "Moving from
+  flutter_anti_virtuals" in the README.
+* The names under which data is kept on the device changed too, so an app that
+  switches starts fresh once: each device gets a new binding, which
+  also clears an `appDataMigrated` you had not acted on, and iPhones enroll a
+  new App Attest key, which your server has to accept. Signed reports have the
+  same format, so they verify on the same server code.
+* The platform channels and the `library` label of reported errors are now
+  called `anti_fraud`.
 * Android 17: `adb` and `developerOptions` no longer look clean when Android
   hides them. An update of Android 17 tells every app that debugging is off, so
   "off" is now reported as unsupported there. If your server lists one of them

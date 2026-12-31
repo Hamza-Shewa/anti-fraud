@@ -2,19 +2,19 @@ import 'signal.dart';
 
 /// Outcome of one scan. Send it to your backend together with an attestation
 /// token (Play Integrity / App Attest) rather than trusting it on the client.
-class AntiVirtualReport {
-  const AntiVirtualReport(this.results);
+class AntiFraudReport {
+  const AntiFraudReport(this.results);
 
   /// Parses the native result. Every signal in [requested] that the native
   /// side left out is recorded as [SignalResult.failed], so a missing answer
   /// can never read as a clean one.
-  factory AntiVirtualReport.fromMap(
+  factory AntiFraudReport.fromMap(
     Map<Object?, Object?> map, {
-    Iterable<AntiVirtualSignal> requested = const <AntiVirtualSignal>[],
+    Iterable<AntiFraudSignal> requested = const <AntiFraudSignal>[],
   }) {
-    final results = <AntiVirtualSignal, SignalResult>{};
+    final results = <AntiFraudSignal, SignalResult>{};
     map.forEach((key, value) {
-      final signal = AntiVirtualSignal.fromKey(key.toString());
+      final signal = AntiFraudSignal.fromKey(key.toString());
       if (signal == null) return;
       results[signal] = value is Map
           ? SignalResult.fromMap(value)
@@ -26,27 +26,26 @@ class AntiVirtualReport {
         () => const SignalResult.failed('missing from the native result'),
       );
     }
-    return AntiVirtualReport(Map.unmodifiable(results));
+    return AntiFraudReport(Map.unmodifiable(results));
   }
 
-  final Map<AntiVirtualSignal, SignalResult> results;
+  final Map<AntiFraudSignal, SignalResult> results;
 
-  SignalResult? operator [](AntiVirtualSignal signal) => results[signal];
+  SignalResult? operator [](AntiFraudSignal signal) => results[signal];
 
-  bool isDetected(AntiVirtualSignal signal) =>
-      results[signal]?.detected ?? false;
+  bool isDetected(AntiFraudSignal signal) => results[signal]?.detected ?? false;
 
   /// True when the check for [signal] ran but produced no answer.
-  bool isFailed(AntiVirtualSignal signal) => results[signal]?.failed ?? false;
+  bool isFailed(AntiFraudSignal signal) => results[signal]?.failed ?? false;
 
   /// Signals that fired.
-  Set<AntiVirtualSignal> get detected => {
+  Set<AntiFraudSignal> get detected => {
     for (final entry in results.entries)
       if (entry.value.detected) entry.key,
   };
 
   /// Signals whose check failed. Their state is unknown, not clean.
-  Set<AntiVirtualSignal> get failed => {
+  Set<AntiFraudSignal> get failed => {
     for (final entry in results.entries)
       if (entry.value.failed) entry.key,
   };
@@ -56,7 +55,7 @@ class AntiVirtualReport {
   bool get isClean => detected.isEmpty && failed.isEmpty;
 
   /// True when any of [signals] fired.
-  bool hasAny(Iterable<AntiVirtualSignal> signals) => signals.any(isDetected);
+  bool hasAny(Iterable<AntiFraudSignal> signals) => signals.any(isDetected);
 
   Map<String, Object?> toJson() => <String, Object?>{
     for (final entry in results.entries) entry.key.key: entry.value.toJson(),
@@ -64,6 +63,6 @@ class AntiVirtualReport {
 
   @override
   String toString() =>
-      'AntiVirtualReport(detected: $detected'
+      'AntiFraudReport(detected: $detected'
       '${failed.isEmpty ? '' : ', failed: $failed'})';
 }

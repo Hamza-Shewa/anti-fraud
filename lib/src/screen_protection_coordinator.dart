@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../flutter_anti_virtuals_platform_interface.dart';
+import '../anti_fraud_platform_interface.dart';
 import 'screen_protection.dart';
 
 /// Screen protection is one window-wide switch, but several parts of an app
-/// can ask for it (each [AntiVirtualGuard] with `protectScreen`, and
-/// `FlutterAntiVirtuals.protectScreen`). This keeps one request per owner and
+/// can ask for it (each [AntiFraudGuard] with `protectScreen`, and
+/// `AntiFraud.protectScreen`). This keeps one request per owner and
 /// sends the union of them to the platform, so one owner letting go does not
 /// switch the protection off for another that still needs it.
 class ScreenProtectionCoordinator {
@@ -25,7 +25,7 @@ class ScreenProtectionCoordinator {
     } else {
       _requests[owner] = options;
     }
-    return FlutterAntiVirtualsPlatform.instance.setScreenProtection(effective);
+    return AntiFraudPlatform.instance.setScreenProtection(effective);
   }
 
   /// The union of every owner's request, or null when nobody needs any.

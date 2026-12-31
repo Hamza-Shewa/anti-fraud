@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -43,23 +43,19 @@ void main() {
     tester,
   ) async {
     final options = ScanOptions();
-    final report = await FlutterAntiVirtuals.instance.scan(options);
+    final report = await AntiFraud.instance.scan(options);
     debugPrint(jsonEncode(report.toJson()));
     expect(report.results.keys, containsAll(options.enabledSignals));
     expect(report.failed, isEmpty, reason: 'checks that threw natively');
   });
 
   integrationTest('check evaluates a single signal', (tester) async {
-    final result = await FlutterAntiVirtuals.instance.check(
-      AntiVirtualSignal.vpn,
-    );
+    final result = await AntiFraud.instance.check(AntiFraudSignal.vpn);
     expect(result.supported, isTrue);
   });
 
   integrationTest('the emulator is detected', (tester) async {
-    final result = await FlutterAntiVirtuals.instance.check(
-      AntiVirtualSignal.emulator,
-    );
+    final result = await AntiFraud.instance.check(AntiFraudSignal.emulator);
     expect(result.detected, isTrue, reason: '${result.details}');
   }, skip: !onEmulator);
 
@@ -67,7 +63,7 @@ void main() {
     tester,
   ) async {
     const nonce = 'integration-test-nonce-0001';
-    final signed = await FlutterAntiVirtuals.instance.verify(nonce: nonce);
+    final signed = await AntiFraud.instance.verify(nonce: nonce);
     final payload = jsonDecode(signed.payload) as Map<String, Object?>;
     expect(payload['nonce'], nonce);
     expect(
@@ -83,15 +79,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: Text('protected')));
     await tester.pumpAndSettle();
-    expect(await FlutterAntiVirtuals.instance.protectScreen(), isTrue);
-    await FlutterAntiVirtuals.instance.unprotectScreen();
+    expect(await AntiFraud.instance.protectScreen(), isTrue);
+    await AntiFraud.instance.unprotectScreen();
   });
 
   integrationTest(
     'the guard blocks on the emulator signal and lets in without it',
     (tester) async {
-      Widget guard(Set<AntiVirtualSignal> blockOn) => MaterialApp(
-        home: AntiVirtualGuard(
+      Widget guard(Set<AntiFraudSignal> blockOn) => MaterialApp(
+        home: AntiFraudGuard(
           blockOn: blockOn,
           locale: const Locale('en'),
           liveMonitoring: false,
@@ -99,7 +95,7 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(guard(const {AntiVirtualSignal.emulator}));
+      await tester.pumpWidget(guard(const {AntiFraudSignal.emulator}));
       await pumpUntil(tester, find.text('Try again'));
       expect(find.text('inside'), findsNothing);
 

@@ -5,7 +5,7 @@ import 'dart:math';
 // material_ui, its replacement, needs Flutter 3.47; this package supports 3.38.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_anti_virtuals/flutter_anti_virtuals.dart';
+import 'package:anti_fraud/anti_fraud.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -26,14 +26,14 @@ class _ExampleAppState extends State<ExampleApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Anti virtuals',
+      title: 'Anti Fraud',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-      builder: (context, child) => AntiVirtualGuard(
+      builder: (context, child) => AntiFraudGuard(
         blockOn: _block
-            ? AntiVirtualGuard.defaultBlockingSignals
-            : const <AntiVirtualSignal>{},
+            ? AntiFraudGuard.defaultBlockingSignals
+            : const <AntiFraudSignal>{},
         // Shows the guard's own screen protection; also works with
-        // FlutterAntiVirtuals.instance.protectScreen().
+        // AntiFraud.instance.protectScreen().
         protectScreen: _protectScreen ? const ScreenProtectionOptions() : null,
         forceExit: false, // true closes the app after forceExitAfter (5s)
         child: child!,
@@ -66,7 +66,7 @@ class _HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<_HomePage> {
-  AntiVirtualReport? _report;
+  AntiFraudReport? _report;
   Object? _error;
   SignedReport? _signed;
   Object? _verifyError;
@@ -81,12 +81,12 @@ class _HomePageState extends State<_HomePage> {
     _scan();
     // Emits when a VPN or proxy may have been switched on or off, or the
     // screen starts being recorded or mirrored.
-    _changesSub = FlutterAntiVirtuals.instance.environmentChanges.listen((_) {
+    _changesSub = AntiFraud.instance.environmentChanges.listen((_) {
       setState(() => _changes++);
       _scan();
     }, onError: (Object error) => setState(() => _error = error));
     // Emits after the user takes a screenshot (Android 14+, iOS).
-    _screenshotsSub = FlutterAntiVirtuals.instance.screenshots.listen((_) {
+    _screenshotsSub = AntiFraud.instance.screenshots.listen((_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -103,7 +103,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _scan() async {
     try {
-      final report = await FlutterAntiVirtuals.instance.scan();
+      final report = await AntiFraud.instance.scan();
       if (mounted) {
         setState(() {
           _report = report;
@@ -127,7 +127,7 @@ class _HomePageState extends State<_HomePage> {
       final nonce = base64Url.encode(
         List<int>.generate(24, (_) => random.nextInt(256)),
       );
-      final signed = await FlutterAntiVirtuals.instance.verify(
+      final signed = await AntiFraud.instance.verify(
         nonce: nonce,
         // Needs a Google Cloud project number on Android (or the Play
         // Console link) and the App Attest capability on iOS.
@@ -147,7 +147,7 @@ class _HomePageState extends State<_HomePage> {
     final signed = _signed;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Anti virtuals'),
+        title: const Text('Anti Fraud'),
         actions: [
           IconButton(
             tooltip: 'Scan again',
@@ -160,7 +160,7 @@ class _HomePageState extends State<_HomePage> {
         children: [
           SwitchListTile(
             title: const Text('Block the app on VPN, proxy, mock location…'),
-            subtitle: const Text('AntiVirtualGuard.blockOn'),
+            subtitle: const Text('AntiFraudGuard.blockOn'),
             value: widget.block,
             onChanged: widget.onBlock,
           ),
@@ -193,7 +193,7 @@ class _HomePageState extends State<_HomePage> {
               child: Center(child: CircularProgressIndicator()),
             ),
           if (report != null)
-            for (final signal in AntiVirtualSignal.values)
+            for (final signal in AntiFraudSignal.values)
               if (report[signal] case final result?)
                 ListTile(
                   leading: Icon(
