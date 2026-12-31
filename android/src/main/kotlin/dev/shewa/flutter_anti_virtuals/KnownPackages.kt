@@ -104,7 +104,9 @@ internal object KnownPackages {
         "com.applisto.appcloner",
         "com.applisto.appcloner.pro",
         "info.red.virtual",
-        "com.cloneapp.parallel"
+        "com.cloneapp.parallel",
+        // Virtual Master, a whole Android system inside an app.
+        "com.clone.android.dual.space"
     )
 
     /** Apps preinstalled by desktop Android emulators. */

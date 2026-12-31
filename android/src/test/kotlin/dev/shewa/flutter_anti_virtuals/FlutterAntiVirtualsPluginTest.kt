@@ -113,6 +113,11 @@ internal class RulesTest {
             KnownPackages.root + KnownPackages.hooking + KnownPackages.automation
         assertEquals(known, queried)
     }
+
+    @Test
+    fun virtualMasterIsAKnownCloner() {
+        assertTrue("com.clone.android.dual.space" in KnownPackages.cloners)
+    }
 }
 
 internal class FraudRulesTest {
@@ -234,6 +239,57 @@ internal class EmulatorRulesTest {
         assertEquals(
             listOf("emulator app com.bluestacks.home"),
             EmulatorRules.details(pixel.copy(installedPackages = setOf("com.bluestacks.home")))
+        )
+    }
+
+    /** The values Virtual Master 3.2.91 writes for its Android 12.1 system, with every switch off. */
+    private val virtualMaster = EmulatorEvidence(
+        fingerprint = "google/marlin/marlin:12/SP2A.220505.008/6934943:user/release-keys",
+        model = "Pixel 4",
+        manufacturer = "Google",
+        brand = "google",
+        device = "marlin",
+        product = "marlin",
+        properties = mapOf("ro.vm.host.build.version.sdk" to "34", "qemu.hw.mainkeys" to "0")
+    )
+
+    @Test
+    fun virtualMasterIsReported() {
+        assertEquals(
+            listOf("Virtual Master property ro.vm.host.build.version.sdk", "model Pixel 4 on device marlin", "qemu.hw.mainkeys set"),
+            EmulatorRules.details(virtualMaster).sorted()
+        )
+        // Its settings let the user pick another phone.
+        assertEquals(
+            listOf("Virtual Master property ro.vm.host.build.version.sdk", "qemu.hw.mainkeys set"),
+            EmulatorRules.details(virtualMaster.copy(model = "SM-A155F", device = "a15")).sorted()
+        )
+    }
+
+    @Test
+    fun oneSignOfVirtualMasterIsNotEnough() {
+        val none = virtualMaster.copy(model = "Pixel XL", properties = emptyMap())
+        assertTrue(EmulatorRules.details(none).isEmpty())
+        assertTrue(EmulatorRules.details(none.copy(model = "Pixel 4")).isEmpty())
+        assertTrue(
+            EmulatorRules.details(none.copy(properties = mapOf("ro.vm.host.build.version.sdk" to "34"))).isEmpty()
+        )
+    }
+
+    @Test
+    fun aRealPixelDoesNotCountAsMismatched() {
+        // Next to one other weak sign, a second one would be reported.
+        val noSensors = pixel.copy(sensorNames = emptyList())
+        assertTrue(EmulatorRules.details(noSensors.copy(model = "Pixel 4", device = "flame")).isEmpty())
+        assertTrue(EmulatorRules.details(noSensors.copy(model = "Pixel XL", device = "marlin")).isEmpty())
+    }
+
+    @Test
+    fun theHostPhonesAddressesAreNeverRead() {
+        // Virtual Master also publishes the phone's IP, MAC and Wi-Fi name under this prefix.
+        assertEquals(
+            listOf("ro.vm.host.build.version.sdk"),
+            EmulatorRules.PROPERTIES.filter { it.startsWith("ro.vm.") }
         )
     }
 }

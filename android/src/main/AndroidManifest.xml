@@ -35,6 +35,7 @@
         <package android:name="com.bluestacks.launcher" />
         <package android:name="com.bluestacks.settings" />
         <package android:name="com.camera.fake" />
+        <package android:name="com.clone.android.dual.space" />
         <package android:name="com.cloneapp.parallel" />
         <package android:name="com.cloudphone.android" />
         <package android:name="com.dev47apps.droidcam" />
