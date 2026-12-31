@@ -31,7 +31,7 @@ await api.transfer(amount, attestation: signed.toJson());
 ## What the server must check
 
 Do these in order and reject on the first failure. A Dart backend can use the
-[`anti_virtuals_verifier`](../packages/anti_virtuals_verifier/) package, which
+[`anti_fraud_verifier`](../packages/anti_fraud_verifier/) package, which
 makes all of them, App Attest included, and has clients for the Google and
 Apple server APIs below.
 
@@ -62,7 +62,7 @@ Apple server APIs below.
    signal the app did not check is absent, and one the platform cannot check
    has `"supported":false`: decide which signals you insist on and reject a
    report that has no answer for them (`requiredSignals` in
-   `anti_virtuals_verifier`).
+   `anti_fraud_verifier`).
 
 ## Platform attestation (Play Integrity, App Attest)
 
@@ -155,7 +155,7 @@ final result = await FlutterAntiVirtuals.instance.showPlayIntegrityDialog(
 // verify again.
 ```
 
-`anti_virtuals_verifier` puts the dialog in `Rejected.remediation`.
+`anti_fraud_verifier` puts the dialog in `Rejected.remediation`.
 
 #### Device recall
 
@@ -214,7 +214,7 @@ bytes of `payload`. Check every object against that hash, computed from the
   or ad hoc) and `apple_bundle_version_01` to the authenticator data. Check
   them if you want to refuse, for example, development builds.
 
-`anti_virtuals_verifier` does all of this with
+`anti_fraud_verifier` does all of this with
 `VerificationPolicy(ios: IosPolicy(teamId: ..., bundleIds: {...}))` and an
 `AppAttestKeyStore` for the keys.
 
@@ -231,7 +231,7 @@ Root CA - G3, that field 2 is your App ID, that the creation time (field 12)
 is at most five minutes old and that field 3 holds the key you stored; the
 risk metric is field 17. Store the new receipt and send it next time, after
 its "not before" time (field 19, Apple answers 304 before) and before it
-expires (field 21). `anti_virtuals_verifier` has `AppAttestReceiptClient`
+expires (field 21). `anti_fraud_verifier` has `AppAttestReceiptClient`
 for this.
 
 ### iOS: DeviceCheck
@@ -255,7 +255,7 @@ device whose bits were never set.
 Apple checks that the token comes from a genuine Apple device and an app of
 your team, but the token is not bound to the signed payload, so it does not
 prove which device sent the report. Treat the bits as memory about a device,
-next to App Attest. `anti_virtuals_verifier` has `DeviceCheckClient` and
+next to App Attest. `anti_fraud_verifier` has `DeviceCheckClient` and
 `AppleJwtSigner` for this.
 
 ## iOS without App Attest

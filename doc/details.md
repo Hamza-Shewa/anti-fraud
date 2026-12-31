@@ -605,7 +605,7 @@ recall), configured in the Play Console.
 
 [`server-verification.md`](server-verification.md) lists every check
 the server has to make. The
-[`anti_virtuals_verifier`](../packages/anti_virtuals_verifier/) package in this
+[`anti_fraud_verifier`](../packages/anti_fraud_verifier/) package in this
 repository makes them for a Dart backend: nonce, age, signature, the Android
 key attestation chain up to Google's roots with the revocation list, the
 attested app and boot state, a decoded Play Integrity verdict with its

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:anti_virtuals_verifier/anti_virtuals_verifier.dart';
+import 'package:anti_fraud_verifier/anti_fraud_verifier.dart';
 import 'package:test/test.dart';
 
 import 'support/apple_sample.dart';

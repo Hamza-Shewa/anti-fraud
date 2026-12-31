@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:anti_virtuals_verifier/anti_virtuals_verifier.dart';
-import 'package:anti_virtuals_verifier/io.dart';
+import 'package:anti_fraud_verifier/anti_fraud_verifier.dart';
+import 'package:anti_fraud_verifier/io.dart';
 
 /// One nonce store and one App Attest key store for the process. Use Redis
 /// or a database table when the backend runs on more than one instance.

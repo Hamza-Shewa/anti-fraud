@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:anti_virtuals_verifier/src/infrastructure/cbor.dart';
+import 'package:anti_fraud_verifier/src/infrastructure/cbor.dart';
 import 'package:test/test.dart';
 
 import 'support/cbor_writer.dart';

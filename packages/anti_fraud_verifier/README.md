@@ -1,10 +1,10 @@
-# anti_virtuals_verifier
+# anti_fraud_verifier
 
 Server-side checks for the reports that
 [flutter_anti_virtuals](https://pub.dev/packages/flutter_anti_virtuals)
 signs with `FlutterAntiVirtuals.instance.verify()`. Pure Dart, so it runs in
 any Dart backend (shelf, dart_frog, Serverpod, Cloud Run, Lambda).
-`package:anti_virtuals_verifier/io.dart` adds an HTTP transport on `dart:io`
+`package:anti_fraud_verifier/io.dart` adds an HTTP transport on `dart:io`
 for the clients that call Apple and Google.
 
 The app's own verdict runs on a device the user controls. This package is the
@@ -35,8 +35,8 @@ Attest risk metric.
 ## Usage
 
 ```dart
-import 'package:anti_virtuals_verifier/anti_virtuals_verifier.dart';
-import 'package:anti_virtuals_verifier/io.dart'; // IoHttpTransport
+import 'package:anti_fraud_verifier/anti_fraud_verifier.dart';
+import 'package:anti_fraud_verifier/io.dart'; // IoHttpTransport
 
 final nonces = InMemoryNonceStore(); // one instance only; use Redis otherwise
 final appAttestKeys = InMemoryAppAttestKeyStore(); // use a database table
@@ -322,7 +322,7 @@ signing certificate was issued for.
 ## HTTP
 
 The clients send requests through `HttpTransport`. `IoHttpTransport`, from
-`package:anti_virtuals_verifier/io.dart`, uses `dart:io`; implement the
+`package:anti_fraud_verifier/io.dart`, uses `dart:io`; implement the
 interface to use your own HTTP stack, or a fake in tests.
 
 ## What it does not catch

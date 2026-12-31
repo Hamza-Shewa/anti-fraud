@@ -1,7 +1,7 @@
-name: anti_virtuals_verifier
+name: anti_fraud_verifier
 description: Verifies on your server the device reports signed by flutter_anti_virtuals, with Android key attestation, Play Integrity verdicts and Apple App Attest.
 version: 0.3.0
-repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals/tree/main/packages/anti_virtuals_verifier
+repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals/tree/main/packages/anti_fraud_verifier
 issue_tracker: https://github.com/Hamza-Shewa/flutter-anti-virtuals/issues
 topics:
   - security

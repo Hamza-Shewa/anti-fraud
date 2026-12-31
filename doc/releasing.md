@@ -2,7 +2,7 @@
 
 This repository publishes two packages to pub.dev: the plugin
 (`flutter_anti_virtuals`, at the root) and the server-side verifier
-(`anti_virtuals_verifier`, in `packages/anti_virtuals_verifier`). Each one has
+(`anti_fraud_verifier`, in `packages/anti_fraud_verifier`). Each one has
 its own version, changelog and tag.
 
 ## The plugin
@@ -32,18 +32,18 @@ pushing the tag.
 
 ## The verifier
 
-1. Bump `version` in `packages/anti_virtuals_verifier/pubspec.yaml` and add a
+1. Bump `version` in `packages/anti_fraud_verifier/pubspec.yaml` and add a
    `## <version>` heading to its `CHANGELOG.md`.
 2. Merge to `main` once CI is green (the "Verifier package" job analyzes and
    tests it and runs the dry run).
 3. Tag and push with the package name in front of the version:
 
    ```sh
-   git tag anti_virtuals_verifier-v<version>
-   git push origin anti_virtuals_verifier-v<version>
+   git tag anti_fraud_verifier-v<version>
+   git push origin anti_fraud_verifier-v<version>
    ```
 
-   The "Publish anti_virtuals_verifier to pub.dev" workflow
+   The "Publish anti_fraud_verifier to pub.dev" workflow
    (`.github/workflows/publish_verifier.yml`) publishes it from the package
    folder.
 
@@ -55,7 +55,7 @@ that will own it:
 
 ```sh
 dart pub publish                      # the plugin, from the repository root
-cd packages/anti_virtuals_verifier
+cd packages/anti_fraud_verifier
 dart pub publish                      # the verifier
 ```
 
@@ -65,7 +65,7 @@ from GitHub Actions for this repository and set the tag pattern:
 | Package | Tag pattern |
 | --- | --- |
 | `flutter_anti_virtuals` | `v{{version}}` |
-| `anti_virtuals_verifier` | `anti_virtuals_verifier-v{{version}}` |
+| `anti_fraud_verifier` | `anti_fraud_verifier-v{{version}}` |
 
 Both workflows run in a GitHub environment called `pub.dev`. Add a required
 reviewer to that environment (Settings, Environments) if every release should

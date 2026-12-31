@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: packages/anti_virtuals_verifier
+        working-directory: packages/anti_fraud_verifier
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
