@@ -26,7 +26,7 @@ class _ExampleAppState extends State<ExampleApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Anti virtuals',
+      title: 'Anti Fraud',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
       builder: (context, child) => AntiFraudGuard(
         blockOn: _block
@@ -147,7 +147,7 @@ class _HomePageState extends State<_HomePage> {
     final signed = _signed;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Anti virtuals'),
+        title: const Text('Anti Fraud'),
         actions: [
           IconButton(
             tooltip: 'Scan again',

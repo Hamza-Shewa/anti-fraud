@@ -14,6 +14,8 @@ import 'src/scan_options.dart';
 import 'src/screen_protection.dart';
 import 'src/signed_report.dart';
 
+export 'src/deprecated_names.dart' show MethodChannelFlutterAntiVirtuals;
+
 class MethodChannelAntiFraud extends AntiFraudPlatform {
   @visibleForTesting
   final methodChannel = const MethodChannel('anti_fraud');

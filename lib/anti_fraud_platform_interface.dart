@@ -13,6 +13,8 @@ import 'src/scan_options.dart';
 import 'src/screen_protection.dart';
 import 'src/signed_report.dart';
 
+export 'src/deprecated_names.dart' show FlutterAntiVirtualsPlatform;
+
 abstract class AntiFraudPlatform extends PlatformInterface {
   AntiFraudPlatform() : super(token: _token);
 

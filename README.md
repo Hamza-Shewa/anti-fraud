@@ -79,11 +79,11 @@ if (report.hasAny({AntiFraudSignal.vpn, AntiFraudSignal.mockLocation})) {
 | `FlutterAntiVirtualsPlatform` | `AntiFraudPlatform` |
 | `MethodChannelFlutterAntiVirtuals` | `MethodChannelAntiFraud` |
 
-Everything else keeps its name, signals such as `vpn` and `clonedApp` included. Reports signed by either package verify on the same server code.
+Every other Dart name stays the same, signals such as `vpn` and `clonedApp` included. The platform channels and the `library` label of reported errors are now `anti_fraud`, which matters if your tests mock the channel or your crash reports filter on the label. Reports signed by either package verify on the same server code.
 
 What the package keeps on the device is stored under new names, so an app that switches starts fresh once, at its first scan:
 
-- **`appDataMigrated`** binds the app's data to the device again. It stays clean, so no user is blocked, but data that was copied from another device before that scan is not noticed.
+- **`appDataMigrated`** binds the app's data to the device again, so that scan is clean. Data that was copied from another device before it is not noticed, also when the old package reported it and you had not called `rebindDevice()` yet.
 - **App Attest (iOS)** enrolls a new key, so the first `verify()` that asks for it sends an attestation instead of an assertion. Your server has to accept a new key from a known user.
 
 ## Good to know
