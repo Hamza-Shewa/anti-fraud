@@ -1,8 +1,8 @@
 name: anti_fraud
 description: "Detects VPNs, proxies, mock location, virtual cameras, root, hooks and emulators on Android and iOS, with basic checks on desktop and the web."
 version: 0.6.0
-repository: https://github.com/Hamza-Shewa/flutter-anti-virtuals
-issue_tracker: https://github.com/Hamza-Shewa/flutter-anti-virtuals/issues
+repository: https://github.com/Hamza-Shewa/anti-fraud
+issue_tracker: https://github.com/Hamza-Shewa/anti-fraud/issues
 topics:
   - security
   - integrity

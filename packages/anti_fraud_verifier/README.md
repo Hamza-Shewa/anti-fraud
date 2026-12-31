@@ -9,7 +9,7 @@ for the clients that call Apple and Google.
 
 The app's own verdict runs on a device the user controls. This package is the
 part that decides on your server, in the order
-[server-verification.md](https://github.com/Hamza-Shewa/flutter-anti-virtuals/blob/main/doc/server-verification.md)
+[server-verification.md](https://github.com/Hamza-Shewa/anti-fraud/blob/main/doc/server-verification.md)
 describes:
 
 1. The nonce is one you issued and is used once.

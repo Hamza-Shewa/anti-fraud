@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   s.description      = <<-DESC
 Integrity signal scanner for mobile apps.
                        DESC
-  s.homepage         = 'https://github.com/Hamza-Shewa/flutter-anti-virtuals'
+  s.homepage         = 'https://github.com/Hamza-Shewa/anti-fraud'
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Hamza Shewa' => 'shewa.hz98@gmail.com' }
   s.source           = { :path => '.' }
